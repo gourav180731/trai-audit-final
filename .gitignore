@@ -31,3 +31,4 @@ Thumbs.db
 
 # Keep maven wrapper jar
 !maven-wrapper.jar
+.m2_manual/
