@@ -41,7 +41,7 @@ public class DiscrepancyDetectionService {
     private final DiscrepancyRecordRepository discrepancyRepository;
     private final IngestionBatchRepository batchRepository;
 
-    @Value("${audit.threshold.feedback-delay-seconds:600}")
+    @Value("${audit.threshold.feedback-delay-seconds:300}")
     private long feedbackDelayThresholdSeconds;
 
     @Value("${audit.threshold.subscriber-ratio-deviation-pct:15.0}")
@@ -335,8 +335,8 @@ public class DiscrepancyDetectionService {
     }
 
     /**
-     * Category 4: Feedback Delay Greater Than Threshold
-     * Reuses Check3FeedbackDelay logic exactly (validated at 600s = 10 minutes)
+     * Category 4: Feedback Delay Greater Than Threshold (strictly > 300s = 5 minutes; 5:00 not flagged, 5:01 flagged)
+     * Reuses Check3FeedbackDelay logic exactly, now at 300s per master task
      */
     private List<DiscrepancyRecord> detectCategory4FeedbackDelay(List<AlertGroup> groups, IngestionBatch batch) {
         log.debug("Running Category 4: Feedback Delay > {} seconds", feedbackDelayThresholdSeconds);
@@ -365,7 +365,7 @@ public class DiscrepancyDetectionService {
                             .expectedValue("<= " + (feedbackDelayThresholdSeconds / 60) + " minutes")
                             .deviation("+" + (excessSeconds / 60) + " minutes (" + excessSeconds + "s)")
                             .reason("Feedback delay exceeds " + (feedbackDelayThresholdSeconds / 60) + "-minute threshold")
-                            .note("NOTE: Problem statement has contradictory thresholds (5min vs 10min) - using 10min per validated baseline. See README NEEDS_SIGN_OFF.")
+                            .note("Threshold is strictly > 5 minutes (300s): 4:59 and 5:00 NOT flagged, 5:01 flagged. Centralized via audit.threshold.feedback-delay-seconds=300.")
                             .status(DiscrepancyRecord.DiscrepancyStatus.OPEN)
                             .build());
                 }

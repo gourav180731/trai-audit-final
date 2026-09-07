@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batch Comparison — TRAI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/gov-portal.css}" rel="stylesheet">
+</head>
+<body>
+<div th:replace="~{fragments/header :: govHeader}"></div>
+<div class="gov-shell">
+    <div th:replace="~{fragments/sidebar :: govSidebar(active='dashboard')}"></div>
+    <main class="gov-main">
+        <nav class="gov-breadcrumb" aria-label="Breadcrumb"><a th:href="@{/}">Dashboard</a><span class="gov-breadcrumb-sep">›</span><span>Batch Comparison</span></nav>
+        <div class="gov-page-head">
+            <h1 class="gov-page-title">Batch Comparison — Period A vs Period B</h1>
+            <p class="gov-muted">Compare two audit batches side-by-side using actual stored data. No dummy values.</p>
+        </div>
+
+        <section class="gov-card">
+            <div class="gov-card-body">
+                <form method="get" th:action="@{/compare}" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="gov-form-label">Period A (batchId1)</label>
+                        <select name="batchId1" class="gov-select">
+                            <option th:each="b : ${batches}" th:value="${b.id}" th:text="'#' + ${b.id} + ' — ' + ${#temporals.format(b.ingestionTime, 'dd MMM HH:mm')} + ' (' + ${b.totalDiscrepancyInstances} + ' findings)'" th:selected="${b.id == batchId1}">Batch</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="gov-form-label">Period B (batchId2)</label>
+                        <select name="batchId2" class="gov-select">
+                            <option th:each="b : ${batches}" th:value="${b.id}" th:text="'#' + ${b.id} + ' — ' + ${#temporals.format(b.ingestionTime, 'dd MMM HH:mm')} + ' (' + ${b.totalDiscrepancyInstances} + ' findings)'" th:selected="${b.id == batchId2}">Batch</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="gov-btn gov-btn--primary"><i class="fas fa-scale-balanced"></i> Compare</button>
+                        <a th:href="@{/}" class="gov-btn gov-btn--secondary">Back to Dashboard</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <div th:if="${batch1 != null and batch2 != null}" class="gov-panel-grid" style="margin-top:12px">
+            <section class="gov-card">
+                <div class="gov-card-header">Period A — Batch #<span th:text="${batch1.id}"></span></div>
+                <div class="gov-card-body">
+                    <dl class="gov-kv"><dt>Time</dt><dd th:text="${batch1.ingestionTime}">—</dd></dl>
+                    <dl class="gov-kv"><dt>Alerts</dt><dd th:text="${batch1.totalAlertsProcessed}">0</dd></dl>
+                    <dl class="gov-kv"><dt>Discrepancies</dt><dd th:text="${batch1.totalDiscrepancyInstances}">0</dd></dl>
+                    <dl class="gov-kv"><dt>Alerts with issues</dt><dd th:text="${batch1.totalAlertsWithDiscrepancies}">0</dd></dl>
+                    <div class="gov-divider"></div>
+                    <div class="gov-card-title">Category breakdown</div>
+                    <div class="gov-table-wrap" style="margin-top:6px"><table class="gov-table"><thead><tr><th>Category</th><th class="gov-text-right">Count</th></tr></thead><tbody><tr th:each="e : ${counts1}"><td th:text="${e.key}">Type</td><td class="gov-text-right" th:text="${e.value}">0</td></tr></tbody></table></div>
+                    <div class="gov-card-title" style="margin-top:10px">TSP performance</div>
+                    <div class="gov-table-wrap" style="margin-top:6px"><table class="gov-table"><thead><tr><th>TSP</th><th class="gov-text-right">Findings</th></tr></thead><tbody><tr th:each="e : ${tsp1}"><td th:text="${e.key}">TSP</td><td class="gov-text-right" th:text="${e.value}">0</td></tr></tbody></table></div>
+                </div>
+            </section>
+            <section class="gov-card">
+                <div class="gov-card-header">Period B — Batch #<span th:text="${batch2.id}"></span></div>
+                <div class="gov-card-body">
+                    <dl class="gov-kv"><dt>Time</dt><dd th:text="${batch2.ingestionTime}">—</dd></dl>
+                    <dl class="gov-kv"><dt>Alerts</dt><dd th:text="${batch2.totalAlertsProcessed}">0</dd></dl>
+                    <dl class="gov-kv"><dt>Discrepancies</dt><dd th:text="${batch2.totalDiscrepancyInstances}">0</dd></dl>
+                    <dl class="gov-kv"><dt>Alerts with issues</dt><dd th:text="${batch2.totalAlertsWithDiscrepancies}">0</dd></dl>
+                    <div class="gov-divider"></div>
+                    <div class="gov-card-title">Category breakdown</div>
+                    <div class="gov-table-wrap" style="margin-top:6px"><table class="gov-table"><thead><tr><th>Category</th><th class="gov-text-right">Count</th></tr></thead><tbody><tr th:each="e : ${counts2}"><td th:text="${e.key}">Type</td><td class="gov-text-right" th:text="${e.value}">0</td></tr></tbody></table></div>
+                    <div class="gov-card-title" style="margin-top:10px">TSP performance</div>
+                    <div class="gov-table-wrap" style="margin-top:6px"><table class="gov-table"><thead><tr><th>TSP</th><th class="gov-text-right">Findings</th></tr></thead><tbody><tr th:each="e : ${tsp2}"><td th:text="${e.key}">TSP</td><td class="gov-text-right" th:text="${e.value}">0</td></tr></tbody></table></div>
+                </div>
+            </section>
+        </div>
+
+        <div th:if="${batch1 == null or batch2 == null}" class="gov-empty" style="margin-top:12px">
+            <div class="gov-empty-icon"><i class="fas fa-scale-balanced"></i></div>
+            <div class="gov-empty-title">Need two batches to compare</div>
+            <div class="gov-empty-text">Run at least two audits via <a th:href="@{/}">Generate Report</a> with different date ranges or TSP filters, then compare here.</div>
+        </div>
+    </main>
+</div>
+<div th:replace="~{fragments/footer :: govFooter}"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/gov-portal.js}"></script>
+</body>
+</html>

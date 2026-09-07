@@ -3,6 +3,8 @@ package com.audit.webapp.controller;
 import com.audit.webapp.entity.IngestionBatch;
 import com.audit.webapp.repository.DiscrepancyRecordRepository;
 import com.audit.webapp.repository.IngestionBatchRepository;
+import com.audit.webapp.entity.DiscrepancyRecord;
+import com.audit.webapp.service.ReportExportService;
 import com.audit.webapp.service.TspReportGenerationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -32,6 +35,7 @@ import java.util.zip.ZipOutputStream;
 public class TspReportController {
 
     private final TspReportGenerationService reportService;
+    private final ReportExportService exportService;
     private final IngestionBatchRepository batchRepository;
     private final DiscrepancyRecordRepository discrepancyRepository;
 
@@ -153,5 +157,79 @@ public class TspReportController {
                 .map(r -> r.getDetectionTime())
                 .max(LocalDateTime::compareTo)
                 .orElse(LocalDateTime.now());
+    }
+
+    // ---- CSV / PDF — real data, no dummy values ----
+
+    @GetMapping("/download-csv")
+    public ResponseEntity<Resource> downloadCsv(@RequestParam(required = false) Long batchId) {
+        try {
+            IngestionBatch batch = getBatch(batchId);
+            if (batch == null) return ResponseEntity.badRequest().build();
+            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId());
+            byte[] csv = exportService.generateCsv(records);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Discrepancies_batch" + batch.getId() + ".csv\"")
+                    .contentType(MediaType.parseMediaType("text/csv"))
+                    .contentLength(csv.length)
+                    .body(new ByteArrayResource(csv));
+        } catch (Exception e) {
+            log.error("CSV failed", e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @GetMapping("/download-pdf")
+    public ResponseEntity<Resource> downloadPdf(@RequestParam(required = false) Long batchId) {
+        try {
+            IngestionBatch batch = getBatch(batchId);
+            if (batch == null) return ResponseEntity.badRequest().build();
+            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId());
+            byte[] pdf = exportService.generatePdf(records, "TSP Discrepancy Report — Batch #" + batch.getId() + " — Live DB trai_audit");
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Discrepancies_batch" + batch.getId() + ".pdf\"")
+                    .contentType(MediaType.parseMediaType("application/pdf"))
+                    .contentLength(pdf.length)
+                    .body(new ByteArrayResource(pdf));
+        } catch (Exception e) {
+            log.error("PDF failed", e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @GetMapping("/download-tsp-csv")
+    public ResponseEntity<Resource> downloadTspCsv(@RequestParam String tsp, @RequestParam(required = false) Long batchId) {
+        try {
+            IngestionBatch batch = getBatch(batchId);
+            if (batch == null) return ResponseEntity.badRequest().build();
+            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId()).stream().filter(r -> r.getTsp().equalsIgnoreCase(tsp)).toList();
+            byte[] csv = exportService.generateCsv(records);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + tsp.replace(" ","_") + "_batch" + batch.getId() + ".csv\"")
+                    .contentType(MediaType.parseMediaType("text/csv"))
+                    .contentLength(csv.length)
+                    .body(new ByteArrayResource(csv));
+        } catch (Exception e) {
+            log.error("CSV TSP failed", e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @GetMapping("/download-tsp-pdf")
+    public ResponseEntity<Resource> downloadTspPdf(@RequestParam String tsp, @RequestParam(required = false) Long batchId) {
+        try {
+            IngestionBatch batch = getBatch(batchId);
+            if (batch == null) return ResponseEntity.badRequest().build();
+            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId()).stream().filter(r -> r.getTsp().equalsIgnoreCase(tsp)).toList();
+            byte[] pdf = exportService.generatePdf(records, "TSP Discrepancy Report — " + tsp + " — Batch #" + batch.getId());
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + tsp.replace(" ","_") + "_batch" + batch.getId() + ".pdf\"")
+                    .contentType(MediaType.parseMediaType("application/pdf"))
+                    .contentLength(pdf.length)
+                    .body(new ByteArrayResource(pdf));
+        } catch (Exception e) {
+            log.error("PDF TSP failed", e);
+            return ResponseEntity.internalServerError().build();
+        }
     }
 }

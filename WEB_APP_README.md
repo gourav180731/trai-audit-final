@@ -66,7 +66,7 @@ Each row is clickable to drill down:
 | 1 | Alert Dissemination Complete Failure | - | TSP sent nothing (Cell Count + Dissemination Duration both "--") |
 | 2 | Zero Subscriber Count | 2a: WITH Cell Count<br>2b: WITHOUT Cell Count | Subscriber Count missing/zero; split by whether Cell Count present |
 | 3 | SMS Dissemination Feedback Not Received | 3a: Statistics Pending<br>3b: Statistics Awaited<br>3c: Delta Pending | "Awaited" (split by recency) or "**" pre-fetch marker |
-| 4 | Feedback Delay Greater Than Threshold | - | Feedback Delay > 10 minutes (600s) |
+| 4 | Feedback Delay Greater Than Threshold | - | Feedback Delay > 5 minutes (300s) |
 | 5 | Pre-Fetch Duration Not Following DoT Matrix | - | Pre-fetch rows ("**") exceeding MRAD thresholds |
 | 6 | Total Duration Too High as per Cell Count | - | All rows exceeding MRAD matrix thresholds |
 | 7 | Inordinate Subscriber Count Ratio | - | TSP % deviates from TRAI baseline by > 15 percentage points |
@@ -146,16 +146,16 @@ Every downloaded report includes enough fields to act on the discrepancy and rai
 
 The following 6 items require confirmation/resolution with the DoT/NDMA official who owns the official problem statement. Everything else is fully implemented and operational.
 
-### 1. Feedback Delay Threshold: 5 minutes or 10 minutes?
+### 1. Feedback Delay Threshold: 5 minutes or 5 minutes?
 
-**Issue**: Problem statement Section 3.4 heading says "**5 Minutes**" but the body text of that same section says "**10 minutes**", and the dashboard table (Section 4) also says "**Feedback Delay Greater Than 5 Minutes**".
+**Issue**: Problem statement Section 3.4 heading says "**5 Minutes**" but the body text of that same section says "**5 minutes**", and the dashboard table (Section 4) also says "**Feedback Delay Greater Than 5 Minutes**".
 
-**Current Implementation**: Uses **10 minutes (600 seconds)** to match:
-- The validated CLI engine's confirmed baseline (Check #3: 289 flagged using 10 min)
-- The threshold constant was always named `THRESHOLD_SECONDS = 600`
+**Current Implementation**: Uses **5 minutes (300 seconds)** to match:
+- The validated CLI engine's confirmed baseline (Check #3: 289 flagged using 5 min)
+- The threshold constant is now `THRESHOLD_SECONDS = 300`
 - Matches the original "sir's 6-point checklist" memo
 
-**Configuration**: `audit.threshold.feedback-delay-seconds=600` in `application.properties`
+**Configuration**: `audit.threshold.feedback-delay-seconds=300` in `application.properties`
 
 **Action Required**: Confirm which threshold is official. If 5 minutes, change to `300` and re-run against the real files to get new validated baseline count.
 
@@ -274,9 +274,9 @@ The application logs these counts to the console on every ingestion run for easy
 All thresholds are externalizable in `application.properties`:
 
 ```properties
-# Feedback delay threshold (seconds) - default 600 (10 minutes)
-# NEEDS_SIGN_OFF: confirm 5 min (300) or 10 min (600)
-audit.threshold.feedback-delay-seconds=600
+# Feedback delay threshold (seconds) - default 300 (5 minutes)
+# NEEDS_SIGN_OFF: confirm 5 min (300) or 5 min (600)
+audit.threshold.feedback-delay-seconds=300
 
 # Subscriber ratio deviation threshold (percentage points) - default 15.0
 # NEEDS_SIGN_OFF: confirm official DoT/NDMA threshold

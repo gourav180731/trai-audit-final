@@ -8,14 +8,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Sir's Check #3: "Feedback delay > 10 mins".
+ * Check #3: "Feedback delay > 5 mins" (strictly > 300s; 5:00 not flagged, 5:01 flagged).
  * Uses the "Feedback Delay" column directly from the Warning Detailed Report - flags any
- * TSP row where that delay exceeds 10 minutes. Rows with "--" (no feedback at all) are
+ * TSP row where that delay exceeds 5 minutes. Rows with "--" (no feedback at all) are
  * skipped here since those are already covered by Checks #1/#2.
  */
 public final class Check3FeedbackDelay {
 
-    public static long THRESHOLD_SECONDS = 10 * 60; // 10 minutes - per sir's stated rule
+    public static long THRESHOLD_SECONDS = 5 * 60; // 5 minutes - strictly > 300s
 
     private Check3FeedbackDelay() {}
 
@@ -34,8 +34,8 @@ public final class Check3FeedbackDelay {
                    .put("State", g.state)
                    .put("Alert Push Time", g.alertCreationTime)
                    .put("TSP", t.tsp)
-                   .put("Feedback Delay", t.feedbackDelayRaw)
-                   .put("Excess Over 10min", breach ? DurationParser.toHms(t.feedbackDelaySeconds - THRESHOLD_SECONDS) : "");
+                    .put("Feedback Delay", t.feedbackDelayRaw)
+                    .put("Excess Over 5min", breach ? DurationParser.toHms(t.feedbackDelaySeconds - THRESHOLD_SECONDS) : "");
                 row.flagged = breach;
                 out.add(row);
             }

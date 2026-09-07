@@ -47,10 +47,13 @@
                         <dl class="gov-kv"><dt>Batch</dt><dd>#<span th:text="${report.batchId}"></span> · <a th:href="@{'/category/COMPLETE_FAILURE?batchId=' + ${report.batchId}}">View findings</a></dd></dl>
                     </div>
                 </div>
-                <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-                    <a th:href="@{'/live/download/' + ${report.id}}" class="gov-btn gov-btn--primary gov-btn--lg" download><i class="fas fa-download"></i> Download Report</a>
-                    <span class="gov-supporting" style="align-self:center">Persisted at <code>data/reports/&lt;id&gt;_&lt;filename&gt;</code> · Audited via <code>generated_reports</code>.</span>
+                <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                    <a th:href="@{'/live/download/' + ${report.id}}" class="gov-btn gov-btn--primary gov-btn--lg" download><i class="fas fa-file-excel"></i> Excel</a>
+                    <a th:href="@{'/live/download/' + ${report.id} + '/csv'}" class="gov-btn gov-btn--secondary gov-btn--lg"><i class="fas fa-file-csv"></i> CSV</a>
+                    <a th:href="@{'/live/download/' + ${report.id} + '/pdf'}" class="gov-btn gov-btn--secondary gov-btn--lg"><i class="fas fa-file-pdf"></i> PDF</a>
+                    <span class="gov-supporting">Persisted at <code>data/reports/&lt;id&gt;_&lt;filename&gt;</code> · Audited via <code>generated_reports</code>. All three contain real data.</span>
                 </div>
+                <div class="gov-alert gov-alert--info" style="margin-top:10px"><i class="fas fa-circle-info gov-alert-icon"></i><div><strong>Preview:</strong> Counts above are from the live batch; downloads contain the full audited finding details (alert ID, TSP, type, severity, actual/expected, deviation, reason). No dummy rows.</div></div>
             </div>
         </section>
 

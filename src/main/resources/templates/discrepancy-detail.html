@@ -32,8 +32,11 @@
                     <dl class="gov-kv"><dt>Discrepancy ID</dt><dd><code th:text="'#' + ${record.id}"></code></dd></dl>
                     <dl class="gov-kv"><dt>Type</dt><dd><span class="gov-badge gov-badge--danger" th:text="${record.discrepancyType}">Type</span></dd></dl>
                     <dl class="gov-kv"><dt>Status</dt><dd><span class="gov-badge" th:classappend="${record.status.name()=='OPEN'} ? 'gov-badge--danger' : (${record.status.name()=='RESOLVED'} ? 'gov-badge--success' : 'gov-badge--warning')" th:text="${record.status}">OPEN</span></dd></dl>
+                    <dl class="gov-kv"><dt>Severity</dt><dd><span class="gov-badge" th:classappend="${record.severity=='Critical'} ? 'gov-badge--danger' : (${record.severity=='High'} ? 'gov-badge--warning' : (${record.severity=='Low'} ? 'gov-badge--info' : 'gov-badge--neutral'))" th:text="${record.severity} ?: 'Medium'">Medium</span> <span class="gov-supporting">configurable</span></dd></dl>
+                    <dl class="gov-kv"><dt>Priority</dt><dd><span class="gov-badge gov-badge--neutral" th:text="${record.priority} ?: 'Medium'">Medium</span></dd></dl>
                     <dl class="gov-kv"><dt>TSP</dt><dd><strong th:text="${record.tsp}">TSP</strong></dd></dl>
                     <dl class="gov-kv"><dt>Alert ID</dt><dd><a th:href="@{/alert/{id}(id=${record.alertId})}" th:text="${record.alertId}" style="font-weight:600">Alert</a></dd></dl>
+                    <dl class="gov-kv"><dt>Detection time</dt><dd th:text="${#temporals.format(record.detectionTime, 'dd MMM yyyy HH:mm:ss')}">—</dd></dl>
                 </div>
             </section>
             <section class="gov-card">
@@ -52,10 +55,13 @@
                 <div class="gov-card-header">Alert Context</div>
                 <div class="gov-card-body">
                     <dl class="gov-kv"><dt>State</dt><dd th:text="${record.state} ?: '—'"></dd></dl>
+                    <dl class="gov-kv"><dt>District</dt><dd th:text="${record.district} ?: 'Data unavailable'"></dd></dl>
+                    <dl class="gov-kv"><dt>Authorizing Agency</dt><dd th:text="${record.alertAuthorizingAgency} ?: 'Data unavailable'"></dd></dl>
                     <dl class="gov-kv"><dt>Event</dt><dd th:text="${record.event} ?: '—'"></dd></dl>
-                    <dl class="gov-kv"><dt>Alert time</dt><dd th:text="${record.alertCreationTime} ?: '—'"></dd></dl>
+                    <dl class="gov-kv"><dt>Alert creation time</dt><dd th:text="${record.alertCreationTime} ?: '—'"></dd></dl>
                     <dl class="gov-kv"><dt>Area</dt><dd th:text="${record.areaDescription} ?: '—'" style="font-size:12px"></dd></dl>
                     <dl class="gov-kv"><dt>Sl No.</dt><dd th:text="${record.slNo} ?: '—'"></dd></dl>
+                    <dl class="gov-kv"><dt>Source row ID</dt><dd><code th:text="${record.sourceRowId} ?: '—'"></code> <span class="gov-supporting">dm.t_tsp_sms_dissemination_statistics.id</span></dd></dl>
                 </div>
             </section>
             <section class="gov-card">
@@ -64,8 +70,10 @@
                     <dl class="gov-kv" th:if="${record.cellCount != null}"><dt>Cell Count</dt><dd th:text="${#numbers.formatInteger(record.cellCount, 0, 'COMMA')}">0</dd></dl>
                     <dl class="gov-kv" th:if="${record.subscriberCount != null}"><dt>Subscriber Count</dt><dd th:text="${#numbers.formatInteger(record.subscriberCount, 0, 'COMMA')}">0</dd></dl>
                     <dl class="gov-kv" th:if="${record.smsCount != null}"><dt>SMS Count</dt><dd th:text="${#numbers.formatInteger(record.smsCount, 0, 'COMMA')}">0</dd></dl>
-                    <dl class="gov-kv" th:if="${record.disseminationDurationSeconds != null}"><dt>Dissemination</dt><dd th:text="${record.disseminationDurationSeconds} + ' s'"></dd></dl>
-                    <dl class="gov-kv" th:if="${record.feedbackDelaySeconds != null}"><dt>Feedback delay</dt><dd th:text="${record.feedbackDelaySeconds} + ' s'"></dd></dl>
+                    <dl class="gov-kv" th:if="${record.disseminationDurationSeconds != null}"><dt>Dissemination duration</dt><dd th:text="${record.disseminationDurationSeconds} + ' s' + ' (threshold ' + (${record.discrepancyType.name() == 'TOTAL_DURATION_MATRIX_BREACH' or record.discrepancyType.name() == 'PREFETCH_DURATION_MATRIX_BREACH' ? ' MRAD 60/90/120 min' : '—'} ) + ')'"></dd></dl>
+                    <dl class="gov-kv" th:if="${record.feedbackDelaySeconds != null}"><dt>Feedback delay</dt><dd><span th:text="${record.feedbackDelaySeconds} + ' s'"></span> <span class="gov-badge gov-badge--warning" th:text="' > 300s (' + ${record.feedbackDelaySeconds - 300} + 's over)'" th:if="${record.feedbackDelaySeconds > 300}"> > 300s</span></dd></dl>
+                    <dl class="gov-kv"><dt>Dissemination status</dt><dd th:text="${record.event} ?: 'Data unavailable'">—</dd></dl>
+                    <dl class="gov-kv"><dt>Feedback status</dt><dd th:text="${record.relevantParameters} != null and #strings.contains(record.relevantParameters, 'response2') ? 'Feedback received' : 'Feedback pending'" th:attr="title=${record.relevantParameters}">—</dd></dl>
                     <div th:if="${record.cellCount == null and record.subscriberCount == null and record.smsCount == null}" class="gov-supporting">No numeric metrics for this finding.</div>
                 </div>
             </section>

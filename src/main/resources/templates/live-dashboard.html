@@ -68,6 +68,72 @@
             <div class="gov-empty-text">Use <strong>Generate Audit Report</strong> below to run the 7 live checks against the current database. No file upload required.</div>
         </div>
 
+        <!-- Secondary metrics — Pending, Zero, Delayed, Post-Expiry, Critical — all clickable, real DB values -->
+        <div th:if="${latestBatch != null}" class="gov-stat-grid" style="margin:12px 0 16px">
+            <a th:href="@{/category/STATISTICS_PENDING(batchId=${latestBatch.id})}" style="text-decoration:none">
+                <div class="gov-stat gov-stat--info" style="cursor:pointer">
+                    <div class="gov-stat-icon"><i class="fas fa-clock"></i></div>
+                    <div class="gov-stat-label">Pending Feedback</div>
+                    <div class="gov-stat-value" th:text="${latestBatch.countStatisticsPending}">0</div>
+                    <div class="gov-stat-hint">View Records →</div>
+                </div>
+            </a>
+            <a th:href="@{/category/ZERO_SUBSCRIBER_WITH_CELL_COUNT(batchId=${latestBatch.id})}" style="text-decoration:none">
+                <div class="gov-stat gov-stat--warning" style="cursor:pointer">
+                    <div class="gov-stat-icon"><i class="fas fa-users-slash"></i></div>
+                    <div class="gov-stat-label">Zero Subscriber Cases</div>
+                    <div class="gov-stat-value" th:text="${(latestBatch.countZeroSubscriberWithCellCount ?: 0) + (latestBatch.countZeroSubscriberWithoutCellCount ?: 0)}">0</div>
+                    <div class="gov-stat-hint">With / Without Cell Count · View →</div>
+                </div>
+            </a>
+            <a th:href="@{/category/FEEDBACK_DELAY_EXCEEDS_THRESHOLD(batchId=${latestBatch.id})}" style="text-decoration:none">
+                <div class="gov-stat gov-stat--danger" style="cursor:pointer">
+                    <div class="gov-stat-icon"><i class="fas fa-stopwatch"></i></div>
+                    <div class="gov-stat-label">Delayed Feedback</div>
+                    <div class="gov-stat-value" th:text="${latestBatch.countFeedbackDelayExceeds}">0</div>
+                    <div class="gov-stat-hint">> 5 min · View →</div>
+                </div>
+            </a>
+            <a th:href="@{/category/EXPIRED_NONZERO(batchId=${latestBatch.id})}" style="text-decoration:none">
+                <div class="gov-stat gov-stat--danger" style="cursor:pointer">
+                    <div class="gov-stat-icon"><i class="fas fa-calendar-xmark"></i></div>
+                    <div class="gov-stat-label">Post-Expiry Cases</div>
+                    <div class="gov-stat-value" th:text="${latestBatch.countExpiredNonzero}">0</div>
+                    <div class="gov-stat-hint">total_expired>0 · View →</div>
+                </div>
+            </a>
+        </div>
+        <div th:if="${latestBatch != null}" class="gov-stat-grid" style="margin:0 0 16px">
+            <a th:href="@{/search}" style="text-decoration:none">
+                <div class="gov-stat gov-stat--primary" style="cursor:pointer">
+                    <div class="gov-stat-icon"><i class="fas fa-layer-group"></i></div>
+                    <div class="gov-stat-label">Category-wise Counts</div>
+                    <div class="gov-stat-value" style="font-size:14px" th:text="${latestBatch.totalDiscrepancyInstances} + ' findings'">0 findings</div>
+                    <div class="gov-stat-hint">Across 7 checks · View breakdown ↓</div>
+                </div>
+            </a>
+            <div class="gov-stat gov-stat--info">
+                <div class="gov-stat-icon"><i class="fas fa-tower-broadcast"></i></div>
+                <div class="gov-stat-label">TSP-wise</div>
+                <div class="gov-stat-value" style="font-size:14px" th:text="${tspCounts != null ? #lists.size(tspCounts) + ' TSPs' : '—'}">—</div>
+                <div class="gov-stat-hint">See chart →</div>
+            </div>
+            <div class="gov-stat">
+                <div class="gov-stat-icon"><i class="fas fa-chart-line"></i></div>
+                <div class="gov-stat-label">Date-wise Trend</div>
+                <div class="gov-stat-value" style="font-size:14px">Last 30 days</div>
+                <div class="gov-stat-hint">Recent batches ↓</div>
+            </div>
+            <a th:href="@{/search}" style="text-decoration:none">
+                <div class="gov-stat gov-stat--danger" style="cursor:pointer">
+                    <div class="gov-stat-icon"><i class="fas fa-triangle-exclamation"></i></div>
+                    <div class="gov-stat-label">Critical / Priority</div>
+                    <div class="gov-stat-value" th:text="${latestBatch.countCompleteFailure + latestBatch.countExpiredNonzero}">0</div>
+                    <div class="gov-stat-hint">Complete + Expired · View →</div>
+                </div>
+            </a>
+        </div>
+
         <!-- Generate Audit Report — official form -->
         <section class="gov-card" aria-labelledby="govGenerateTitle" style="margin-top:16px">
             <div class="gov-card-header gov-card-header--success">
@@ -111,10 +177,10 @@
             </div>
         </section>
 
-        <!-- 7 Live Checks — counts from latestBatch, no dummy values -->
+        <!-- Live Checks — counts from latestBatch, no dummy values -->
         <section th:if="${latestBatch != null}" class="gov-card" style="margin-top:16px">
             <div class="gov-card-header">
-                <span><i class="fas fa-list-check me-1"></i> 7 Live Checks — Latest Batch <span th:text="'#' + ${latestBatch.id}"></span></span>
+                <span><i class="fas fa-list-check me-1"></i> Live Checks — Latest Batch <span th:text="'#' + ${latestBatch.id}"></span></span>
                 <span class="gov-supporting" th:text="${latestBatch.totalDiscrepancyInstances} + ' findings'">0 findings</span>
             </div>
             <div class="gov-card-body gov-card-body--p0">
@@ -124,12 +190,16 @@
                         <tbody>
                         <tr><td>1</td><td>Complete dissemination failure</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countCompleteFailure}">0</span></td><td class="gov-supporting">start_time, end_time, response1/2 all NULL</td><td><a th:href="@{/category/COMPLETE_FAILURE(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>2</td><td>Feedback / delta not received</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countStatisticsPending}">0</span></td><td class="gov-supporting">end_time set but response2 NULL or delta ≠ 'yes'</td><td><a th:href="@{/category/STATISTICS_PENDING(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
-                        <tr><td>3</td><td>Feedback delay &gt; threshold</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countFeedbackDelayExceeds}">0</span></td><td class="gov-supporting">response2 − end_time &gt; 600s</td><td><a th:href="@{/category/FEEDBACK_DELAY_EXCEEDS_THRESHOLD(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
+                        <tr><td>2a</td><td>Zero Subscriber — WITH Cell Count</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countZeroSubscriberWithCellCount}">0</span></td><td class="gov-supporting">cell >0 AND subscribers =0 (actual zero, not NULL)</td><td><a th:href="@{/category/ZERO_SUBSCRIBER_WITH_CELL_COUNT(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
+                        <tr><td>2b</td><td>Zero Subscriber — WITHOUT Cell Count</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countZeroSubscriberWithoutCellCount}">0</span></td><td class="gov-supporting">cell NULL/0 AND subscribers =0</td><td><a th:href="@{/category/ZERO_SUBSCRIBER_WITHOUT_CELL_COUNT(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
+                        <tr><td>3</td><td>Feedback delay &gt; threshold</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countFeedbackDelayExceeds}">0</span></td><td class="gov-supporting">response2 − end_time &gt; 300s (5 min, strictly &gt;)</td><td><a th:href="@{/category/FEEDBACK_DELAY_EXCEEDS_THRESHOLD(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>4</td><td>Prefetch duration vs MRAD</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countPrefetchDurationBreach}">0</span></td><td class="gov-supporting">prefetch_end − prefetch_start vs band</td><td><a th:href="@{/category/PREFETCH_DURATION_MATRIX_BREACH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>5</td><td>Total duration vs MRAD</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countTotalDurationBreach}">0</span></td><td class="gov-supporting">end − start vs band; &gt;30k = beyond matrix</td><td><a th:href="@{/category/TOTAL_DURATION_MATRIX_BREACH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>6</td><td>Inordinate subscriber ratio</td><td class="gov-text-right"><span class="gov-badge gov-badge--neutral" th:text="${latestBatch.countInordinateRatio}">0</span></td><td class="gov-supporting">Requires TRAI baseline — see NEEDS_SIGN_OFF</td><td><span class="gov-badge gov-badge--neutral">Blocked</span></td></tr>
                         <tr><td>7a</td><td>Expired non-zero</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countExpiredNonzero}">0</span></td><td class="gov-supporting">total_expired &gt;0 or sms_count_expired &gt;0</td><td><a th:href="@{/category/EXPIRED_NONZERO(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>7b</td><td>Arithmetic mismatch</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countArithmeticMismatch}">0</span></td><td class="gov-supporting">success+failure+expired ≠ total_subscribers</td><td><a th:href="@{/category/ARITHMETIC_MISMATCH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
+                        <tr><td>8</td><td>Prefetch Zero (completed but pre-fetch=0)</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countDisseminationCompletedZeroPrefetch}">0</span></td><td class="gov-supporting">total >0 but prefetch_total_subscribers =0</td><td><a th:href="@{/category/DISSEMINATION_COMPLETED_ZERO_PREFETCH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
+                        <tr><td>9</td><td>Alerts after expiry time</td><td class="gov-text-right"><span class="gov-badge gov-badge--neutral">N/A</span></td><td class="gov-supporting">Data unavailable — expiry_time not in source <code>dm.t_tsp_sms_dissemination_statistics</code> (see NEEDS_SIGN_OFF)</td><td><span class="gov-badge gov-badge--neutral">Blocked</span></td></tr>
                         </tbody>
                     </table>
                 </div>

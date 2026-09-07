@@ -80,7 +80,7 @@ class LiveDiscrepancyServiceTest {
                 base.plusMinutes(1), base.plusHours(5).plusMinutes(2), null, null, 700L,
                 base.minusMinutes(60), base.minusMinutes(58), 800L, 700L, 80L, base.minusMinutes(57), 700L,
                 "yes", null, 20L, 0L);
-        // 5) feedback delay >10 min — response2 30 min after end
+        // 5) feedback delay >5 min — response2 30 min after end
         jdbc.update("INSERT INTO dm.t_tsp_sms_dissemination_statistics ("+cols+") VALUES ("+ph+")",
                 5L,"ALERT-004","Airtel", base, base.plusMinutes(20), 600L, 580L, 10L, 50L, "finished", base.plusMinutes(21), null, null,
                 base.plusMinutes(1), base.plusMinutes(50), null, null, 580L,

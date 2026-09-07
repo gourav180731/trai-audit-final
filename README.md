@@ -33,7 +33,7 @@ SMTP is externalized — set `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAI
 All thresholds live in `AuditProperties.java` / `MradConfig.java` and `application.properties` under `audit.*`:
 
 ```properties
-audit.threshold.feedback-delay-seconds=600          # 10 min (spec says 5 vs 10 — see NEEDS_SIGN_OFF)
+audit.threshold.feedback-delay-seconds=300          # 5 min (spec says 5 vs 10 — see NEEDS_SIGN_OFF)
 audit.threshold.subscriber-ratio-deviation-pct=15.0 # placeholder pending sign-off
 audit.mrad.band-0-5k-minutes=60
 audit.mrad.band-5-15k-minutes=90
@@ -48,7 +48,7 @@ No thresholds are scattered through check logic.
 |---|-------|--------------|--------|---------|
 | 1 | Complete dissemination failure | `start_time`, `end_time`, `response1/2_received_timestamp` all NULL | **Fully computable** | `LiveDiscrepancyService.check1CompleteFailure` — pure SQL |
 | 2 | Feedback / delta not received | `end_time` present & `response2` NULL or `delta_received != 'yes'` with prefetch | **Fully computable** | Excludes rows from #1; uses `prefetch_start_time` not `**` markers |
-| 3 | Feedback delay > threshold | `response2 - end_time > 600s` | **Fully computable** | Threshold is `audit.threshold.feedback-delay-seconds` |
+| 3 | Feedback delay > threshold | `response2 - end_time > 300s` | **Fully computable** | Threshold is `audit.threshold.feedback-delay-seconds` |
 | 4 | Prefetch duration vs MRAD | `prefetch_end - prefetch_start` vs `total_cell_count` band | **Fully computable** | `>30k` flagged as *beyond matrix* |
 | 5 | Total duration vs MRAD | `end - start` vs band | **Fully computable** | Same MRAD handling |
 | 6 | Inordinate subscriber ratio | Needs TRAI baseline + geography join | **Blocked (partial)** | `dm` schema has no state/district column and TRAI source location is unconfirmed — see NEEDS_SIGN_OFF #10–11. Stub returns 0 with a warning, threshold still externalized. |

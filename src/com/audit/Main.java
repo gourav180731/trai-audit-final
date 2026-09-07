@@ -23,7 +23,7 @@ import java.util.Map;
  * Runs sir's official 6-point checklist for raising SMS dissemination issues to TSPs:
  *   1. Alert dissemination complete failure
  *   2. SMS dissemination feedback not received
- *   3. Feedback delay > 10 mins
+ *   3. Feedback delay > 5 mins
  *   4. Pre-fetch dissemination duration not following DoT-defined matrix
  *   5. Total dissemination duration too high as per cell count
  *   6. Inordinate subscriber count ratio compared to other TSPs
@@ -58,7 +58,7 @@ public class Main {
         report(c2);
         sheets.put("Check2_FeedbackNotReceived", c2);
 
-        System.out.println("Check #3 - Feedback delay > 10 mins...");
+        System.out.println("Check #3 - Feedback delay > 5 mins...");
         List<CheckResultRow> c3 = Check3FeedbackDelay.run(groups);
         report(c3);
         sheets.put("Check3_FeedbackDelay", c3);

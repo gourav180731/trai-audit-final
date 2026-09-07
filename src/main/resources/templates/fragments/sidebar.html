@@ -34,6 +34,16 @@
                 <i class="fas fa-tower-broadcast gov-nav-icon"></i> TSP-wise Records
             </a>
         </li>
+        <li>
+            <a th:href="@{/compare}" th:classappend="${active}=='compare' ? 'is-active'">
+                <i class="fas fa-code-compare gov-nav-icon"></i> Batch Comparison
+            </a>
+        </li>
+        <li>
+            <a th:href="@{/analytics}" th:classappend="${active}=='analytics' ? 'is-active'">
+                <i class="fas fa-chart-line gov-nav-icon"></i> Analytics
+            </a>
+        </li>
     </ul>
 
     <div class="gov-sidebar-section">Information</div>

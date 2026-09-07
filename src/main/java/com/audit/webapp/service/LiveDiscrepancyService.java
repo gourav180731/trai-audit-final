@@ -61,15 +61,18 @@ public class LiveDiscrepancyService {
         try {
             List<DiscrepancyRow> c1 = check1CompleteFailure(from, to, tspFilter);
             List<DiscrepancyRow> c2 = check2FeedbackNotReceived(from, to, tspFilter);
+            List<DiscrepancyRow> c2a = check2aZeroSubscriberWithCellCount(from, to, tspFilter);
+            List<DiscrepancyRow> c2b = check2bZeroSubscriberWithoutCellCount(from, to, tspFilter);
             List<DiscrepancyRow> c3 = check3FeedbackDelay(from, to, tspFilter);
             List<DiscrepancyRow> c4 = check4PrefetchDuration(from, to, tspFilter);
             List<DiscrepancyRow> c5 = check5TotalDuration(from, to, tspFilter);
             List<DiscrepancyRow> c6 = check6SubscriberRatio(from, to, tspFilter);
             List<DiscrepancyRow> c7a = check7ExpiredNonZero(from, to, tspFilter);
             List<DiscrepancyRow> c7b = check7ArithmeticMismatch(from, to, tspFilter);
+            List<DiscrepancyRow> c8 = check8PrefetchZero(from, to, tspFilter);
 
             List<DiscrepancyRow> all = new ArrayList<>();
-            all.addAll(c1); all.addAll(c2); all.addAll(c3); all.addAll(c4); all.addAll(c5); all.addAll(c6); all.addAll(c7a); all.addAll(c7b);
+            all.addAll(c1); all.addAll(c2); all.addAll(c2a); all.addAll(c2b); all.addAll(c3); all.addAll(c4); all.addAll(c5); all.addAll(c6); all.addAll(c7a); all.addAll(c7b); all.addAll(c8);
 
             // Count distinct identifiers and rows touched
             long totalAlerts = countDistinct(from, to, tspFilter);
@@ -85,6 +88,9 @@ public class LiveDiscrepancyService {
             batch.setTotalAlertsWithDiscrepancies((int) toPersist.stream().map(DiscrepancyRecord::getAlertId).distinct().count());
 
             batch.setCountCompleteFailure(c1.size());
+            batch.setCountZeroSubscriberWithCellCount(c2a.size());
+            batch.setCountZeroSubscriberWithoutCellCount(c2b.size());
+            batch.setCountDisseminationCompletedZeroPrefetch(c8.size());
             // c2 splits: we keep single combined count for now (spec says one check, 3 variants not needed with live columns)
             // Map c2 to statistics_pending for dashboard compat
             batch.setCountStatisticsPending(c2.size());
@@ -140,6 +146,10 @@ public class LiveDiscrepancyService {
                 .smsCount(r.getSmsCountSuccess())
                 .disseminationDurationSeconds(computeDuration(r.getStartTime(), r.getEndTime()))
                 .feedbackDelaySeconds(computeDuration(r.getEndTime(), r.getResponse2ReceivedTimestamp()))
+                .severity(mapSeverity(r.getCheckType()))
+                .priority(mapPriority(r.getCheckType()))
+                .district("Data unavailable")
+                .alertAuthorizingAgency("Data unavailable")
                 .status(DiscrepancyRecord.DiscrepancyStatus.OPEN)
                 .build();
     }
@@ -148,13 +158,34 @@ public class LiveDiscrepancyService {
         return switch (checkType) {
             case "COMPLETE_FAILURE" -> DiscrepancyRecord.DiscrepancyType.COMPLETE_FAILURE;
             case "FEEDBACK_NOT_RECEIVED" -> DiscrepancyRecord.DiscrepancyType.STATISTICS_PENDING;
+            case "ZERO_SUBSCRIBER_WITH_CELL" -> DiscrepancyRecord.DiscrepancyType.ZERO_SUBSCRIBER_WITH_CELL_COUNT;
+            case "ZERO_SUBSCRIBER_WITHOUT_CELL" -> DiscrepancyRecord.DiscrepancyType.ZERO_SUBSCRIBER_WITHOUT_CELL_COUNT;
             case "FEEDBACK_DELAY" -> DiscrepancyRecord.DiscrepancyType.FEEDBACK_DELAY_EXCEEDS_THRESHOLD;
             case "PREFETCH_DURATION" -> DiscrepancyRecord.DiscrepancyType.PREFETCH_DURATION_MATRIX_BREACH;
             case "TOTAL_DURATION" -> DiscrepancyRecord.DiscrepancyType.TOTAL_DURATION_MATRIX_BREACH;
             case "INORDINATE_RATIO" -> DiscrepancyRecord.DiscrepancyType.INORDINATE_SUBSCRIBER_RATIO;
             case "EXPIRED_NONZERO" -> DiscrepancyRecord.DiscrepancyType.EXPIRED_NONZERO;
             case "ARITHMETIC_MISMATCH" -> DiscrepancyRecord.DiscrepancyType.ARITHMETIC_MISMATCH;
+            case "PREFETCH_ZERO" -> DiscrepancyRecord.DiscrepancyType.DISSEMINATION_COMPLETED_ZERO_PREFETCH;
             default -> DiscrepancyRecord.DiscrepancyType.COMPLETE_FAILURE;
+        };
+    }
+
+    private String mapSeverity(String checkType) {
+        return switch (checkType) {
+            case "COMPLETE_FAILURE", "EXPIRED_NONZERO" -> "Critical";
+            case "FEEDBACK_DELAY", "TOTAL_DURATION", "PREFETCH_DURATION", "ARITHMETIC_MISMATCH" -> "High";
+            case "FEEDBACK_NOT_RECEIVED", "ZERO_SUBSCRIBER_WITH_CELL", "ZERO_SUBSCRIBER_WITHOUT_CELL", "PREFETCH_ZERO" -> "Medium";
+            case "INORDINATE_RATIO" -> "Low";
+            default -> "Medium";
+        };
+    }
+    private String mapPriority(String checkType) {
+        return switch (checkType) {
+            case "COMPLETE_FAILURE", "EXPIRED_NONZERO" -> "High";
+            case "FEEDBACK_DELAY", "TOTAL_DURATION" -> "High";
+            case "ARITHMETIC_MISMATCH", "PREFETCH_DURATION" -> "Medium";
+            default -> "Medium";
         };
     }
 
@@ -204,6 +235,56 @@ public class LiveDiscrepancyService {
         return queryToRows(sql, from, to, tspFilter, "FEEDBACK_NOT_RECEIVED",
                 "Window closed (end_time present) but response2/delta missing",
                 "response2_received_timestamp NULL or delta_received != 'yes' with prefetch present");
+    }
+
+    /**
+     * Check 2a: Zero Subscriber Count WITH Cell Count — actual zero, not missing.
+     * Cell Count >0 AND Subscriber Count =0 (explicit 0, not NULL).
+     */
+    public List<DiscrepancyRow> check2aZeroSubscriberWithCellCount(LocalDateTime from, LocalDateTime to, String tspFilter) {
+        String sql = """
+            SELECT * FROM dm.t_tsp_sms_dissemination_statistics s
+            WHERE s.total_cell_count IS NOT NULL AND s.total_cell_count > 0
+              AND s.total_subscribers = 0
+              AND (CAST(:from AS timestamp) IS NULL OR s.start_time >= CAST(:from AS timestamp) OR (s.start_time IS NULL AND s.entry_time >= CAST(:from AS timestamp)))
+              AND (CAST(:to AS timestamp) IS NULL OR s.start_time <= CAST(:to   AS timestamp) OR (s.start_time IS NULL AND s.entry_time <= CAST(:to   AS timestamp)))
+              AND (CAST(:tsp AS varchar) IS NULL OR LOWER(REPLACE(s.tsp_name,'-',' ')) = LOWER(REPLACE(CAST(:tsp AS varchar),'-',' ')))
+            ORDER BY s.identifier, s.tsp_name
+            """;
+        List<DiscrepancyRow> rows = queryToRows(sql, from, to, tspFilter, "ZERO_SUBSCRIBER_WITH_CELL",
+                "TSP counted cells but reported zero subscribers — data inconsistency",
+                "Cell Count >0 and Subscriber Count =0 (actual zero, not NULL/missing)");
+        for (DiscrepancyRow r : rows) {
+            r.setActualValue("Subscriber Count = 0");
+            r.setExpectedValue("Subscriber Count > 0 when Cell Count present");
+            r.setDeviation("0 vs " + r.getTotalCellCount() + " cells");
+        }
+        return rows;
+    }
+
+    /**
+     * Check 2b: Zero Subscriber Count WITHOUT Cell Count — both actual zero/missing.
+     * Cell Count IS NULL/0 AND Subscriber Count =0 (actual zero). Distinguishes missing/null from actual zero by requiring =0, not IS NULL.
+     */
+    public List<DiscrepancyRow> check2bZeroSubscriberWithoutCellCount(LocalDateTime from, LocalDateTime to, String tspFilter) {
+        String sql = """
+            SELECT * FROM dm.t_tsp_sms_dissemination_statistics s
+            WHERE (s.total_cell_count IS NULL OR s.total_cell_count = 0)
+              AND s.total_subscribers = 0
+              AND (CAST(:from AS timestamp) IS NULL OR s.start_time >= CAST(:from AS timestamp) OR (s.start_time IS NULL AND s.entry_time >= CAST(:from AS timestamp)))
+              AND (CAST(:to AS timestamp) IS NULL OR s.start_time <= CAST(:to   AS timestamp) OR (s.start_time IS NULL AND s.entry_time <= CAST(:to   AS timestamp)))
+              AND (CAST(:tsp AS varchar) IS NULL OR LOWER(REPLACE(s.tsp_name,'-',' ')) = LOWER(REPLACE(CAST(:tsp AS varchar),'-',' ')))
+            ORDER BY s.identifier, s.tsp_name
+            """;
+        List<DiscrepancyRow> rows = queryToRows(sql, from, to, tspFilter, "ZERO_SUBSCRIBER_WITHOUT_CELL",
+                "Both Cell Count and Subscriber Count are zero/missing — overlaps with Complete Failure (intentional)",
+                "Cell Count NULL/0 and Subscriber Count =0; legitimately also Complete Failure if timestamps also NULL");
+        for (DiscrepancyRow r : rows) {
+            r.setActualValue("Both zero/missing");
+            r.setExpectedValue("Cell Count and Subscriber Count");
+            r.setDeviation("0 / 0");
+        }
+        return rows;
     }
 
     /**
@@ -392,6 +473,33 @@ public class LiveDiscrepancyService {
             r.setExpectedValue(String.valueOf(rhs) + " (total_subscribers)");
             r.setDeviation(String.valueOf(lhs - rhs));
             r.setNote("Hypothesis: success+failure+expired ≈ total_subscribers — not guaranteed invariant, flagged for review");
+        }
+        return rows;
+    }
+
+    /**
+     * Check 8: Dissemination Completed But Pre-Fetch Subscriber Count Is Zero
+     * Condition: total_subscribers >0 (completed) AND prefetch_total_subscribers =0 (actual zero) AND prefetch exists
+     * Shows pre-fetch count, actual count, calculation.
+     */
+    public List<DiscrepancyRow> check8PrefetchZero(LocalDateTime from, LocalDateTime to, String tspFilter) {
+        String sql = """
+            SELECT * FROM dm.t_tsp_sms_dissemination_statistics s
+            WHERE s.total_subscribers IS NOT NULL AND s.total_subscribers > 0
+              AND s.prefetch_total_subscribers = 0
+              AND s.prefetch_start_time IS NOT NULL
+              AND (CAST(:from AS timestamp) IS NULL OR s.start_time >= CAST(:from AS timestamp) OR (s.start_time IS NULL AND s.entry_time >= CAST(:from AS timestamp)))
+              AND (CAST(:to AS timestamp) IS NULL OR s.start_time <= CAST(:to   AS timestamp) OR (s.start_time IS NULL AND s.entry_time <= CAST(:to   AS timestamp)))
+              AND (CAST(:tsp AS varchar) IS NULL OR LOWER(REPLACE(s.tsp_name,'-',' ')) = LOWER(REPLACE(CAST(:tsp AS varchar),'-',' ')))
+            ORDER BY s.identifier, s.tsp_name
+            """;
+        List<DiscrepancyRow> rows = queryToRows(sql, from, to, tspFilter, "PREFETCH_ZERO",
+                "Dissemination shows completed (total_subscribers>0) but pre-fetch count is zero — inconsistency",
+                "prefetch_total_subscribers =0 while total_subscribers >0; indicates pre-fetch snapshot missing subscribers");
+        for (DiscrepancyRow r : rows) {
+            r.setActualValue("prefetch_total_subscribers=0");
+            r.setExpectedValue("prefetch_total_subscribers >0 when total_subscribers=" + r.getTotalSubscribers());
+            r.setDeviation("0 vs " + r.getTotalSubscribers());
         }
         return rows;
     }

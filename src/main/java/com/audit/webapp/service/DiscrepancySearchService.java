@@ -83,6 +83,29 @@ public class DiscrepancySearchService {
                         "%" + criteria.getDistrict().toLowerCase() + "%"));
             }
 
+            if (criteria.getAlertAuthorizingAgency() != null && !criteria.getAlertAuthorizingAgency().trim().isEmpty()) {
+                predicates.add(cb.like(cb.lower(root.get("alertAuthorizingAgency")),
+                        "%" + criteria.getAlertAuthorizingAgency().toLowerCase() + "%"));
+            }
+
+            if (criteria.getSeverity() != null && !criteria.getSeverity().trim().isEmpty()) {
+                predicates.add(cb.equal(cb.lower(root.get("severity")), criteria.getSeverity().toLowerCase()));
+            }
+
+            if (criteria.getPriority() != null && !criteria.getPriority().trim().isEmpty()) {
+                predicates.add(cb.equal(cb.lower(root.get("priority")), criteria.getPriority().toLowerCase()));
+            }
+
+            if (criteria.getDisseminationStatus() != null && !criteria.getDisseminationStatus().trim().isEmpty()) {
+                predicates.add(cb.like(cb.lower(root.get("event")),
+                        "%" + criteria.getDisseminationStatus().toLowerCase() + "%"));
+            }
+
+            if (criteria.getFeedbackStatus() != null && !criteria.getFeedbackStatus().trim().isEmpty()) {
+                predicates.add(cb.like(cb.lower(root.get("relevantParameters")),
+                        "%" + criteria.getFeedbackStatus().toLowerCase() + "%"));
+            }
+
             if (criteria.getStatus() != null) {
                 predicates.add(cb.equal(root.get("status"), criteria.getStatus()));
             }
@@ -123,6 +146,10 @@ public class DiscrepancySearchService {
         private String state;
         private String district;
         private String alertAuthorizingAgency;
+        private String severity;
+        private String priority;
+        private String disseminationStatus;
+        private String feedbackStatus;
         private DiscrepancyStatus status;
         private Long minCellCount;
         private Long maxCellCount;
@@ -156,6 +183,15 @@ public class DiscrepancySearchService {
         public void setAlertAuthorizingAgency(String alertAuthorizingAgency) { 
             this.alertAuthorizingAgency = alertAuthorizingAgency; 
         }
+
+        public String getSeverity() { return severity; }
+        public void setSeverity(String severity) { this.severity = severity; }
+        public String getPriority() { return priority; }
+        public void setPriority(String priority) { this.priority = priority; }
+        public String getDisseminationStatus() { return disseminationStatus; }
+        public void setDisseminationStatus(String s) { this.disseminationStatus = s; }
+        public String getFeedbackStatus() { return feedbackStatus; }
+        public void setFeedbackStatus(String s) { this.feedbackStatus = s; }
 
         public DiscrepancyStatus getStatus() { return status; }
         public void setStatus(DiscrepancyStatus status) { this.status = status; }

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics — TRAI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link th:href="@{/css/gov-portal.css}" rel="stylesheet">
+</head>
+<body>
+<div th:replace="~{fragments/header :: govHeader}"></div>
+<div class="gov-shell">
+    <div th:replace="~{fragments/sidebar :: govSidebar(active='analytics')}"></div>
+    <main class="gov-main">
+        <nav class="gov-breadcrumb" aria-label="Breadcrumb"><a th:href="@{/}">Dashboard</a><span class="gov-breadcrumb-sep">›</span><span>Analytics</span></nav>
+        <div class="gov-page-head">
+            <h1 class="gov-page-title">Advanced Analytics — Recurring Issues &amp; TSP Performance</h1>
+            <p class="gov-muted">Practical analytics from actual stored data — no AI/ML, no dummy numbers. All figures from <code>discrepancy_records</code> and <code>ingestion_batches</code>.</p>
+        </div>
+
+        <div th:if="${latestBatch == null}" class="gov-empty">
+            <div class="gov-empty-icon"><i class="fas fa-chart-line"></i></div>
+            <div class="gov-empty-title">No data for analytics</div>
+            <div class="gov-empty-text">Run an audit via <a th:href="@{/}">Dashboard → Generate Report</a> first. Analytics will appear here with real counts.</div>
+        </div>
+
+        <div th:if="${latestBatch != null}">
+            <div class="gov-stat-grid" style="margin-bottom:12px">
+                <div class="gov-stat gov-stat--primary"><div class="gov-stat-label">Discrepancy %</div><div class="gov-stat-value" th:text="${discrepancyPct} + '%'">0%</div><div class="gov-stat-hint">Findings / TSP rows</div></div>
+                <div class="gov-stat"><div class="gov-stat-label">Total Findings</div><div class="gov-stat-value" th:text="${latestBatch.totalDiscrepancyInstances}">0</div><div class="gov-stat-hint">Across 7 checks</div></div>
+                <div class="gov-stat gov-stat--warning"><div class="gov-stat-label">Most Frequent Category</div><div class="gov-stat-value" style="font-size:12px" th:text="${byType != null and !#lists.isEmpty(byType) ? byType[0][0] : '—'}">—</div><div class="gov-stat-hint">Recurring discrepancy</div></div>
+                <div class="gov-stat gov-stat--danger"><div class="gov-stat-label">Top TSP</div><div class="gov-stat-value" style="font-size:12px" th:text="${byTsp != null and !#lists.isEmpty(byTsp) ? byTsp[0][0] : '—'}">—</div><div class="gov-stat-hint">Most findings</div></div>
+            </div>
+
+            <div class="gov-panel-grid">
+                <section class="gov-card">
+                    <div class="gov-card-header">Recurring Discrepancy Categories</div>
+                    <div class="gov-card-body gov-card-body--p0">
+                        <div class="gov-table-wrap" style="border:none"><table class="gov-table"><thead><tr><th>Category</th><th class="gov-text-right">Count</th><th>Share</th></tr></thead><tbody><tr th:each="e : ${byType}"><td th:text="${e[0]}">Type</td><td class="gov-text-right" th:text="${e[1]}">0</td><td><span class="gov-badge gov-badge--neutral" th:text="${#numbers.formatDecimal(e[1]*100.0 / latestBatch.totalDiscrepancyInstances,1,1)} + '%'">0%</span></td></tr></tbody></table></div>
+                    </div>
+                </section>
+                <section class="gov-card">
+                    <div class="gov-card-header">Top Problematic TSPs</div>
+                    <div class="gov-card-body gov-card-body--p0">
+                        <div class="gov-table-wrap" style="border:none"><table class="gov-table"><thead><tr><th>TSP</th><th class="gov-text-right">Findings</th><th class="gov-text-right">% of total</th></tr></thead><tbody><tr th:each="e : ${byTsp}"><td th:text="${e[0]}">TSP</td><td class="gov-text-right" th:text="${e[1]}">0</td><td class="gov-text-right" th:text="${#numbers.formatDecimal(e[1]*100.0 / latestBatch.totalDiscrepancyInstances,1,1)} + '%'">0%</td></tr></tbody></table></div>
+                    </div>
+                </section>
+            </div>
+
+            <section class="gov-card" style="margin-top:12px">
+                <div class="gov-card-header">Most Frequent Alerts with Discrepancies (Top 10)</div>
+                <div class="gov-card-body gov-card-body--p0">
+                    <div class="gov-table-wrap" style="border:none"><table class="gov-table"><thead><tr><th>Alert ID</th><th class="gov-text-right">Findings</th><th>Action</th></tr></thead><tbody><tr th:each="e : ${topAlerts}"><td><code th:text="${e.key}">Alert</code></td><td class="gov-text-right" th:text="${e.value}">0</td><td><a th:href="@{/alert/{id}(id=${e.key})}" class="gov-btn gov-btn--secondary gov-btn--sm">View Alert</a></td></tr></tbody></table></div>
+                </div>
+            </section>
+
+            <section class="gov-card" style="margin-top:12px">
+                <div class="gov-card-header">Trend over Time — Last 30 Days</div>
+                <div class="gov-card-body">
+                    <div class="gov-table-wrap"><table class="gov-table"><thead><tr><th>Date</th><th class="gov-text-right">Findings</th></tr></thead><tbody><tr th:each="e : ${trend}"><td th:text="${e[0]}">Date</td><td class="gov-text-right" th:text="${e[1]}">0</td></tr><tr th:if="${#lists.isEmpty(trend)}"><td colspan="2" class="gov-supporting">No trend data yet — generate more batches to see growth/reduction.</td></tr></tbody></table></div>
+                    <div class="gov-supporting" style="margin-top:8px">Source: <code>countByDateSince</code> — counts per detection date. Use to monitor category growth/reduction.</div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+<div th:replace="~{fragments/footer :: govFooter}"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/gov-portal.js}"></script>
+</body>
+</html>

@@ -132,7 +132,7 @@ def check2_feedback_not_received(groups):
                 out.append((g["slNo"], g["state"], t["tsp"]))
     return out
 
-def check3_feedback_delay(groups, threshold_sec=600):
+def check3_feedback_delay(groups, threshold_sec=300):
     out = []
     for g in groups:
         for t in g["rows"]:
@@ -264,7 +264,7 @@ if __name__ == "__main__":
     print(f"Check #2 Feedback not received: {len(c2)} rows flagged")
 
     c3 = check3_feedback_delay(groups)
-    print(f"Check #3 Feedback delay > 10min: {len(c3)} rows flagged")
+    print(f"Check #3 Feedback delay > 5min: {len(c3)} rows flagged")
 
     c4 = check4_prefetch_breach(groups)
     print(f"Check #4 Pre-fetch MRAD breach: {len(c4)} rows flagged")

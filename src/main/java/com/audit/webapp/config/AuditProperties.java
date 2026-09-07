@@ -21,8 +21,8 @@ public class AuditProperties {
 
     @Data
     public static class Threshold {
-        /** default 600s = 10 min (spec header says 5, body says 10) */
-        private long feedbackDelaySeconds = 600;
+        /** default 300s = 5 min (strictly > 5 min; 5:00 not flagged, 5:01 flagged) */
+        private long feedbackDelaySeconds = 300;
         /** placeholder 15 percentage points pending DoT sign-off */
         private double subscriberRatioDeviationPct = 15.0;
         /** recency window for Statistics Pending vs Awaited split */

@@ -38,6 +38,31 @@
             </div>
         </section>
 
+        <!-- TSP Comparison — uses actual records, per alert -->
+        <section class="gov-card" th:if="${!#lists.isEmpty(records)}" style="margin-top:12px">
+            <div class="gov-card-header">TSP Comparison — same alert, side-by-side</div>
+            <div class="gov-card-body gov-card-body--p0">
+                <div class="gov-table-wrap" style="border:none;border-radius:0">
+                    <table class="gov-table">
+                        <thead><tr><th>TSP</th><th class="gov-text-right">Cell Count</th><th class="gov-text-right">Subscriber Count</th><th class="gov-text-right">SMS Count</th><th>Dissemination</th><th>Feedback</th><th class="gov-text-right">Findings</th><th>Distribution</th></tr></thead>
+                        <tbody>
+                        <tr th:each="entry : ${recordsByTsp}">
+                            <td><strong th:text="${entry.key}">TSP</strong></td>
+                            <td class="gov-text-right" th:text="${entry.value[0].cellCount} ?: '—'">—</td>
+                            <td class="gov-text-right" th:text="${entry.value[0].subscriberCount} != null ? ${#numbers.formatInteger(entry.value[0].subscriberCount,0,'COMMA')} : '—'">—</td>
+                            <td class="gov-text-right" th:text="${entry.value[0].smsCount} ?: '—'">—</td>
+                            <td th:text="${entry.value[0].disseminationDurationSeconds} != null ? ${entry.value[0].disseminationDurationSeconds} + 's' : '—'">—</td>
+                            <td><span class="gov-badge gov-badge--neutral" th:text="${entry.value[0].feedbackDelaySeconds} != null ? ${entry.value[0].feedbackDelaySeconds} + 's' : 'pending'">pending</span></td>
+                            <td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${#lists.size(entry.value)}">0</span></td>
+                            <td class="gov-supporting"><span th:each="rec,iter : ${entry.value}"><span th:text="${rec.discrepancyType}" style="font-size:10px"></span><span th:if="${!iter.last}">, </span></span></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="gov-supporting" style="padding:8px 12px">Comparison uses actual <code>discrepancy_records</code> for this <code>alertId</code> — same alert/event context, not cross-alert. Raw source row available via Discrepancy Detail → Source row ID.</div>
+            </div>
+        </section>
+
         <div th:if="${#lists.isEmpty(records)}" class="gov-empty" style="margin-top:12px">
             <div class="gov-empty-icon"><i class="fas fa-circle-check"></i></div>
             <div class="gov-empty-title">No discrepancies for this alert</div>

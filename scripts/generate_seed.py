@@ -250,9 +250,9 @@ for idx, (row_id, identifier, tsp) in enumerate(rows):
                 # ensure expired logic not interfering
         elif typ == "feedback_delay":
             excess_min = random.choice([2,5,12,30,120,180]) + random.randint(0,10)
-            r2 = end + timedelta(minutes=10, seconds=excess_min*60)  # actually 10 min thr + excess -> r2 = end + 10min + excess
-            # Actually r2 - end = 10min + excess => adjust
-            r2 = end + timedelta(seconds=600 + excess_min*60 + random.randint(0,120))
+            r2 = end + timedelta(minutes=5, seconds=excess_min*60)  # actually 5 min thr + excess -> r2 = end + 5min + excess
+            # Actually r2 - end = 5min + excess => adjust
+            r2 = end + timedelta(seconds=300 + excess_min*60 + random.randint(0,120))
             r1 = end + timedelta(minutes=random.randint(1,3))
         else:
             # normal: r2 within threshold

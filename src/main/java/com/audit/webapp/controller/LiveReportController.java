@@ -9,8 +9,10 @@ import com.audit.webapp.repository.IngestionBatchRepository;
 import com.audit.webapp.service.AuditReportService;
 import com.audit.webapp.service.EmailService;
 import com.audit.webapp.service.LiveDiscrepancyService;
+import com.audit.webapp.service.ReportExportService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -30,6 +32,7 @@ public class LiveReportController {
     private final LiveDiscrepancyService liveService;
     private final AuditReportService auditService;
     private final EmailService emailService;
+    private final ReportExportService exportService;
     private final IngestionBatchRepository batchRepo;
     private final DiscrepancyRecordRepository discRepo;
     private final GeneratedReportRepository reportRepo;
@@ -166,6 +169,42 @@ public class LiveReportController {
                     .body(res);
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
+        }
+    }
+
+    @GetMapping("/live/download/{reportId}/csv")
+    @ResponseBody
+    public ResponseEntity<ByteArrayResource> downloadCsv(@PathVariable Long reportId) {
+        try {
+            GeneratedReport gr = reportRepo.findById(reportId).orElseThrow();
+            var records = discRepo.findByIngestionBatchId(gr.getBatchId());
+            byte[] csv = exportService.generateCsv(records);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Report_" + gr.getBatchId() + ".csv\"")
+                    .contentType(MediaType.parseMediaType("text/csv"))
+                    .contentLength(csv.length)
+                    .body(new ByteArrayResource(csv));
+        } catch (Exception e) {
+            log.error("CSV download failed for report {}", reportId, e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @GetMapping("/live/download/{reportId}/pdf")
+    @ResponseBody
+    public ResponseEntity<ByteArrayResource> downloadPdf(@PathVariable Long reportId) {
+        try {
+            GeneratedReport gr = reportRepo.findById(reportId).orElseThrow();
+            var records = discRepo.findByIngestionBatchId(gr.getBatchId());
+            byte[] pdf = exportService.generatePdf(records, "Audit Report — Batch #" + gr.getBatchId() + " — " + gr.getFileName());
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Report_" + gr.getBatchId() + ".pdf\"")
+                    .contentType(MediaType.parseMediaType("application/pdf"))
+                    .contentLength(pdf.length)
+                    .body(new ByteArrayResource(pdf));
+        } catch (Exception e) {
+            log.error("PDF download failed for report {}", reportId, e);
+            return ResponseEntity.internalServerError().build();
         }
     }
 

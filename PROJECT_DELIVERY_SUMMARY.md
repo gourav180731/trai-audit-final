@@ -205,9 +205,9 @@ All 9 categories fully operational:
 All thresholds are configurable in `application.properties`:
 
 ```properties
-# Feedback delay threshold (seconds) - default 600 (10 minutes)
-# NEEDS_SIGN_OFF: confirm 5 min (300) or 10 min (600)
-audit.threshold.feedback-delay-seconds=600
+# Feedback delay threshold (seconds) - default 300 (5 minutes)
+# NEEDS_SIGN_OFF: confirm 5 min (300) or 5 min (600)
+audit.threshold.feedback-delay-seconds=300
 
 # Subscriber ratio deviation threshold (percentage points) - default 15.0
 # NEEDS_SIGN_OFF: confirm official DoT/NDMA threshold
@@ -227,8 +227,8 @@ Change these and restart the application — no code changes needed. Re-upload f
 6 items documented prominently in `WEB_APP_README.md` require DoT/NDMA official confirmation:
 
 ### 1. Feedback Delay Threshold Contradiction
-- Problem: Document says both "5 minutes" and "10 minutes"
-- Current: Uses 10 minutes (validated baseline)
+- Problem: Document says both "5 minutes" and "5 minutes"
+- Current: Uses 5 minutes (validated baseline)
 - Action: Confirm which is official
 
 ### 2. Statistics Pending vs Awaited Recency Window

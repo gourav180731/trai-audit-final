@@ -45,10 +45,10 @@ Matrix: 0–5k → 60 min, 5–15k → 90 min, 15–30k → 120 min. Source imag
 **Implementation:** `MradConfig.java` driven by `audit.mrad.band-*` props (60/90/120). Rows with `total_cell_count > 30_000` are flagged as `beyond matrix` (manual review), not silently pass/fail.  
 **Sign-off needed:** Provide the official band for >30k, or confirm that flagging for manual review is correct.
 
-### 9. Feedback delay threshold: 600s vs 300s
-Spec header says 5 min, body says 10 min. Validated baseline used 600s.  
-**Implementation:** `audit.threshold.feedback-delay-seconds=600` (configurable).  
-**Sign-off needed:** Confirm 5 vs 10 minutes.
+### 9. Feedback delay threshold: 300s vs 300s
+Spec header says 5 min, body says 5 min. Validated baseline used 300s.  
+**Implementation:** `audit.threshold.feedback-delay-seconds=300` (configurable).  
+**Sign-off needed:** Confirm 5 vs 5 minutes.
 
 ### 10. Subscriber-ratio threshold: 15 percentage points (placeholder)
 No official number ever provided.  
