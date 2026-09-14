@@ -3,10 +3,18 @@
 <head th:fragment="govHead(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0F2A44">
+    <meta name="theme-color" content="#0058DB">
+    <meta name="color-scheme" content="light">
     <title th:text="${title} ?: 'TRAI SMS Dissemination Audit System'">TRAI SMS Dissemination Audit System</title>
+    <!-- Performance: preconnect for fonts & CDN -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <!-- Noto Sans — Digital India reference typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link th:href="@{/css/gov-portal.css}" rel="stylesheet">
+    <link th:href="@{/css/gov-portal.css(v=20260914)}" rel="stylesheet">
 </head>
 </html>

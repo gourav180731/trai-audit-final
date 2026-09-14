@@ -2,13 +2,53 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <footer th:fragment="govFooter" class="gov-footer" role="contentinfo">
-    <div>
-        <strong>TRAI SMS Dissemination Audit System</strong> <span class="d-none d-md-inline">— CAP Sachet TSP Compliance Monitor</span>
-        <span class="mx-2 d-none d-md-inline">·</span>
-        <span>Application v1.0 · PostgreSQL 18 · <a href="/live" style="color:inherit">Live DB: trai_audit</a></span>
+    <div class="gov-footer-grid">
+        <div>
+            <div class="gov-footer-brand">TRAI SMS Dissemination Audit System</div>
+            <div class="gov-footer-desc">
+                CAP Sachet TSP Compliance Monitor — a regulatory audit system for SMS dissemination discrepancies under TRAI oversight. All checks are traceable to live database records.
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+                <span class="gov-badge gov-badge--neutral">PostgreSQL 18</span>
+                <span class="gov-badge gov-badge--neutral">Spring Boot 3.5</span>
+                <span class="gov-badge gov-badge--info">Live DB: trai_audit</span>
+            </div>
+        </div>
+        <div class="gov-footer-col">
+            <h4>Explore</h4>
+            <ul class="gov-footer-links">
+                <li><a th:href="@{/}">Dashboard</a></li>
+                <li><a th:href="@{/search}">Search &amp; Records</a></li>
+                <li><a th:href="@{/analytics}">Analytics</a></li>
+                <li><a th:href="@{/compare}">Batch Comparison</a></li>
+            </ul>
+        </div>
+        <div class="gov-footer-col">
+            <h4>Monitoring</h4>
+            <ul class="gov-footer-links">
+                <li><a th:href="@{/category/COMPLETE_FAILURE}">Discrepancies</a></li>
+                <li><a th:href="@{/search}">TSP-wise Records</a></li>
+                <li><a href="#" onclick="alert('See NEEDS_SIGN_OFF.md'); return false;">Audit Assumptions</a></li>
+                <li><a href="#" onclick="alert('Thresholds: audit.threshold.* in application.properties'); return false;">Threshold Configuration</a></li>
+            </ul>
+        </div>
+        <div class="gov-footer-col">
+            <h4>System</h4>
+            <ul class="gov-footer-links">
+                <li><a href="#" onclick="alert('TRAI SMS Dissemination Audit System v1.0'); return false;">Version v1.0</a></li>
+                <li><a href="#" onclick="alert('See NEEDS_SIGN_OFF.md for unresolved assumptions.'); return false;">NEEDS_SIGN_OFF</a></li>
+                <li><a th:href="@{/search}">Search records</a></li>
+                <li><span class="gov-supporting">For official use</span></li>
+            </ul>
+        </div>
     </div>
-    <div style="font-size:11px">
-        For official use · <a th:href="@{/search}">Search records</a> · <a href="#" onclick="alert('See NEEDS_SIGN_OFF.md for unresolved assumptions.'); return false;">NEEDS_SIGN_OFF</a>
+    <div class="gov-footer-bottom">
+        <div>© <span th:text="${#dates.createNow()} ? 2026 : 2026">2026</span> TRAI SMS Dissemination Audit System — Regulatory use only. No affiliation claim with Digital India beyond visual inspiration.</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <a th:href="@{/search}" style="color:inherit">Search</a>
+            <a href="#" onclick="alert('See WEB_APP_README.md'); return false;" style="color:inherit">Documentation</a>
+            <a href="#" onclick="alert('See NEEDS_SIGN_OFF.md'); return false;" style="color:inherit">Legal / Assumptions</a>
+        </div>
     </div>
 </footer>
 </body>

@@ -5,18 +5,18 @@
     <div class="gov-sidebar-section">Main</div>
     <ul class="gov-nav">
         <li>
-            <a th:href="@{/}" th:classappend="${active}=='dashboard' ? 'is-active'" aria-current="page">
-                <i class="fas fa-house gov-nav-icon"></i> Dashboard
+            <a th:href="@{/}" th:classappend="${active}=='dashboard' ? 'is-active'" th:attr="aria-current=${active}=='dashboard' ? 'page' : null">
+                <i class="fas fa-house gov-nav-icon" aria-hidden="true"></i> Dashboard
             </a>
         </li>
         <li>
-            <a th:href="@{/search}" th:classappend="${active}=='search' ? 'is-active'">
-                <i class="fas fa-magnifying-glass gov-nav-icon"></i> Search &amp; Records
+            <a th:href="@{/search}" th:classappend="${active}=='search' ? 'is-active'" th:attr="aria-current=${active}=='search' ? 'page' : null">
+                <i class="fas fa-magnifying-glass gov-nav-icon" aria-hidden="true"></i> Search &amp; Records
             </a>
         </li>
         <li>
-            <a th:href="@{/upload}" th:classappend="${active}=='upload' ? 'is-active'" style="opacity:0.85">
-                <i class="fas fa-upload gov-nav-icon"></i> Upload Data
+            <a th:href="@{/upload}" th:classappend="${active}=='upload' ? 'is-active'" th:attr="aria-current=${active}=='upload' ? 'page' : null" style="opacity:0.92">
+                <i class="fas fa-upload gov-nav-icon" aria-hidden="true"></i> Upload Data
                 <span class="gov-nav-badge">deprecated</span>
             </a>
         </li>
@@ -25,23 +25,23 @@
     <div class="gov-sidebar-section">Monitoring</div>
     <ul class="gov-nav">
         <li>
-            <a th:href="@{/category/COMPLETE_FAILURE}" th:classappend="${active}=='discrepancies' ? 'is-active'">
-                <i class="fas fa-triangle-exclamation gov-nav-icon"></i> Discrepancies
+            <a th:href="@{/category/COMPLETE_FAILURE}" th:classappend="${active}=='discrepancies' ? 'is-active'" th:attr="aria-current=${active}=='discrepancies' ? 'page' : null">
+                <i class="fas fa-triangle-exclamation gov-nav-icon" aria-hidden="true"></i> Discrepancies
             </a>
         </li>
         <li>
             <a th:href="@{/search}" th:classappend="${active}=='tsp' ? 'is-active'">
-                <i class="fas fa-tower-broadcast gov-nav-icon"></i> TSP-wise Records
+                <i class="fas fa-tower-broadcast gov-nav-icon" aria-hidden="true"></i> TSP-wise Records
             </a>
         </li>
         <li>
-            <a th:href="@{/compare}" th:classappend="${active}=='compare' ? 'is-active'">
-                <i class="fas fa-code-compare gov-nav-icon"></i> Batch Comparison
+            <a th:href="@{/compare}" th:classappend="${active}=='compare' ? 'is-active'" th:attr="aria-current=${active}=='compare' ? 'page' : null">
+                <i class="fas fa-code-compare gov-nav-icon" aria-hidden="true"></i> Batch Comparison
             </a>
         </li>
         <li>
-            <a th:href="@{/analytics}" th:classappend="${active}=='analytics' ? 'is-active'">
-                <i class="fas fa-chart-line gov-nav-icon"></i> Analytics
+            <a th:href="@{/analytics}" th:classappend="${active}=='analytics' ? 'is-active'" th:attr="aria-current=${active}=='analytics' ? 'page' : null">
+                <i class="fas fa-chart-line gov-nav-icon" aria-hidden="true"></i> Analytics
             </a>
         </li>
     </ul>
@@ -50,20 +50,20 @@
     <ul class="gov-nav">
         <li>
             <a href="#" onclick="alert('Audit thresholds are configured in application.properties / AuditProperties.java. See NEEDS_SIGN_OFF.md for sign-off items.'); return false;">
-                <i class="fas fa-sliders gov-nav-icon"></i> Audit Configuration
+                <i class="fas fa-sliders gov-nav-icon" aria-hidden="true"></i> Audit Configuration
             </a>
         </li>
         <li>
             <a href="#" onclick="alert('TRAI SMS Dissemination Audit System — Spring Boot 3.5 / PostgreSQL 18 / Thymeleaf. Live DB: trai_audit. See README.md and NEEDS_SIGN_OFF.md.'); return false;">
-                <i class="fas fa-circle-info gov-nav-icon"></i> System Information
+                <i class="fas fa-circle-info gov-nav-icon" aria-hidden="true"></i> System Information
             </a>
         </li>
     </ul>
 
-    <div style="padding:12px 16px;margin-top:8px">
-        <div class="gov-alert gov-alert--info" style="padding:8px 10px">
-            <i class="fas fa-shield-halved gov-alert-icon"></i>
-            <div style="font-size:11px;line-height:1.4">
+    <div style="padding:14px 16px;margin-top:10px">
+        <div class="gov-alert gov-alert--info" style="padding:10px 11px">
+            <i class="fas fa-shield-halved gov-alert-icon" aria-hidden="true"></i>
+            <div style="font-size:11px;line-height:1.5">
                 <strong>Regulatory audit system</strong><br>
                 All thresholds and NEEDS_SIGN_OFF items are logged, not silently inferred.
             </div>
