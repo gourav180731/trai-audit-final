@@ -5,6 +5,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Main entry point for TRAI SMS Dissemination Audit Web Application.
@@ -23,6 +25,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @ComponentScan(basePackages = {"com.audit.webapp", "com.audit"})
 @EnableJpaRepositories(basePackages = "com.audit.webapp.repository")
 @EntityScan(basePackages = "com.audit.webapp.entity")
+@EnableAsync
+@EnableScheduling
 public class TraiAuditWebApplication {
 
     public static void main(String[] args) {

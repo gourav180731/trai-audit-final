@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -40,6 +39,7 @@ public class DiscrepancyDetectionService {
 
     private final DiscrepancyRecordRepository discrepancyRepository;
     private final IngestionBatchRepository batchRepository;
+    private final DiscrepancyChunkPersister chunkPersister;
 
     @Value("${audit.threshold.feedback-delay-seconds:300}")
     private long feedbackDelayThresholdSeconds;
@@ -50,10 +50,14 @@ public class DiscrepancyDetectionService {
     @Value("${audit.threshold.recency-window-hours:24}")
     private long recencyWindowHours;
 
+    @Value("${app.processing.batch-size:1000}")
+    private int batchSize;
+
     /**
-     * Main ingestion method: reads files, runs all 9 detection categories, persists results.
+     * Main ingestion method: reads files, runs all 9 detection categories, persists results in chunks.
+     * NOT a single long transaction — batch creation is transactional, chunk persists are separate transactions
+     * to avoid holding memory/connection for millions of rows.
      */
-    @Transactional
     public IngestionBatch processFiles(String warningReportPath, String traiBaselinePath) {
         log.info("Starting ingestion: warningReport={}, traiBaseline={}", warningReportPath, traiBaselinePath);
 
@@ -80,31 +84,45 @@ public class DiscrepancyDetectionService {
 
             log.info("Parsed {} alerts, {} TSP rows", groups.size(), totalTspRows);
 
-            // Run all 9 categories and persist
+            // Run all 9 categories and persist in chunks to avoid OOM on millions of rows
             List<DiscrepancyRecord> allDiscrepancies = new ArrayList<>();
+            int chunkThreshold = Math.max(500, batchSize);
 
             allDiscrepancies.addAll(detectCategory1CompleteFailure(groups, batch));
+            if (allDiscrepancies.size() >= chunkThreshold) { chunkPersister.persistChunk(allDiscrepancies); allDiscrepancies.clear(); }
             allDiscrepancies.addAll(detectCategory2ZeroSubscriberCount(groups, batch));
+            if (allDiscrepancies.size() >= chunkThreshold) { chunkPersister.persistChunk(allDiscrepancies); allDiscrepancies.clear(); }
             allDiscrepancies.addAll(detectCategory3FeedbackNotReceived(groups, batch));
+            if (allDiscrepancies.size() >= chunkThreshold) { chunkPersister.persistChunk(allDiscrepancies); allDiscrepancies.clear(); }
             allDiscrepancies.addAll(detectCategory4FeedbackDelay(groups, batch));
+            if (allDiscrepancies.size() >= chunkThreshold) { chunkPersister.persistChunk(allDiscrepancies); allDiscrepancies.clear(); }
             allDiscrepancies.addAll(detectCategory5PrefetchDuration(groups, batch));
+            if (allDiscrepancies.size() >= chunkThreshold) { chunkPersister.persistChunk(allDiscrepancies); allDiscrepancies.clear(); }
             allDiscrepancies.addAll(detectCategory6TotalDuration(groups, batch));
+            if (allDiscrepancies.size() >= chunkThreshold) { chunkPersister.persistChunk(allDiscrepancies); allDiscrepancies.clear(); }
             allDiscrepancies.addAll(detectCategory7SubscriberRatio(groups, traiBaseline, batch));
+            if (allDiscrepancies.size() >= chunkThreshold) { chunkPersister.persistChunk(allDiscrepancies); allDiscrepancies.clear(); }
             allDiscrepancies.addAll(detectCategory8DisseminationCompletedZeroPrefetch(groups, batch));
             allDiscrepancies.addAll(detectCategory9AfterExpiry(groups, batch));
 
-            // Persist all discrepancies
-            discrepancyRepository.saveAll(allDiscrepancies);
+            // Persist remaining
+            if (!allDiscrepancies.isEmpty()) {
+                chunkPersister.persistChunk(allDiscrepancies);
+            }
+            // Total count needs aggregation across chunks — re-count from DB
+            long totalPersisted = discrepancyRepository.countByIngestionBatchId(batch.getId());
 
-            // Update batch statistics
-            batch.setTotalDiscrepancyInstances(allDiscrepancies.size());
-            batch.setTotalAlertsWithDiscrepancies(
-                    (int) allDiscrepancies.stream().map(DiscrepancyRecord::getAlertId).distinct().count()
-            );
+            // Update batch statistics — use DB counts for accuracy after chunked persistence
+            batch.setTotalDiscrepancyInstances((int) totalPersisted);
+            Long distinctAlerts = discrepancyRepository.countDistinctAlertsByBatchId(batch.getId());
+            batch.setTotalAlertsWithDiscrepancies(distinctAlerts != null ? distinctAlerts.intValue() : 0);
 
-            // Category-wise counts
+            // Category-wise counts from DB aggregation (not in-memory list)
+            List<Object[]> typeCountsRaw = discrepancyRepository.countByTypeForBatch(batch.getId());
             Map<DiscrepancyType, Long> typeCounts = new HashMap<>();
-            allDiscrepancies.forEach(d -> typeCounts.merge(d.getDiscrepancyType(), 1L, Long::sum));
+            for (Object[] row : typeCountsRaw) {
+                typeCounts.put((DiscrepancyType) row[0], (Long) row[1]);
+            }
 
             batch.setCountCompleteFailure(typeCounts.getOrDefault(DiscrepancyType.COMPLETE_FAILURE, 0L).intValue());
             batch.setCountZeroSubscriberWithCellCount(typeCounts.getOrDefault(DiscrepancyType.ZERO_SUBSCRIBER_WITH_CELL_COUNT, 0L).intValue());
@@ -123,7 +141,7 @@ public class DiscrepancyDetectionService {
             batchRepository.save(batch);
 
             log.info("Ingestion completed: {} discrepancies across {} alerts", 
-                    allDiscrepancies.size(), batch.getTotalAlertsWithDiscrepancies());
+                    totalPersisted, batch.getTotalAlertsWithDiscrepancies());
 
             // Log regression check for unchanged categories
             logRegressionCheck(batch);
@@ -666,4 +684,5 @@ public class DiscrepancyDetectionService {
         log.info("Category 7 (Subscriber Ratio):     {} flagged (expected: 479)", batch.getCountInordinateRatio());
         log.info("==============================================");
     }
+
 }

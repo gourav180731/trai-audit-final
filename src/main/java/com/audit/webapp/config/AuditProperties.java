@@ -45,5 +45,27 @@ public class AuditProperties {
     @Data
     public static class Report {
         private int previewRowLimit = 100;
+        private int retentionDays = 7;
+        private int jobRetentionDays = 30;
     }
+
+    @Data
+    public static class Processing {
+        /** chunk size for discrepancy persistence */
+        private int batchSize = 1000;
+        /** page size for export streaming */
+        private int exportPageSize = 1000;
+        /** max allowed page size for API */
+        private int maxPageSize = 200;
+        /** default search page size */
+        private int defaultPageSize = 50;
+    }
+    private Processing processing = new Processing();
+
+    @Data
+    public static class Export {
+        private int pageSize = 1000;
+        private int pdfMaxRows = 400;
+    }
+    private Export export = new Export();
 }

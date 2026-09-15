@@ -125,13 +125,9 @@ public class LiveReportController {
             long expiryCount = safe(batch.getCountExpiredNonzero());
             // Find max delay for wording
             String maxDelay = "two day";
-            // Try to find max feedback delay from discrepancies
             try {
-                var maxDelayRec = discRepo.findByIngestionBatchId(batch.getId()).stream()
-                        .filter(r -> r.getDiscrepancyType() == com.audit.webapp.entity.DiscrepancyRecord.DiscrepancyType.FEEDBACK_DELAY_EXCEEDS_THRESHOLD)
-                        .map(r -> r.getFeedbackDelaySeconds() != null ? r.getFeedbackDelaySeconds() : 0L)
-                        .max(Long::compare).orElse(0L);
-                if (maxDelayRec > 0) {
+                Long maxDelayRec = discRepo.findMaxFeedbackDelayByBatchAndType(batch.getId(), com.audit.webapp.entity.DiscrepancyRecord.DiscrepancyType.FEEDBACK_DELAY_EXCEEDS_THRESHOLD);
+                if (maxDelayRec != null && maxDelayRec > 0) {
                     long hrs = maxDelayRec / 3600;
                     if (hrs >= 24) maxDelay = (hrs/24) + " day" + (hrs/24 > 1 ? "s" : "");
                     else if (hrs > 0) maxDelay = hrs + " hour" + (hrs > 1 ? "s" : "");
@@ -174,16 +170,15 @@ public class LiveReportController {
 
     @GetMapping("/live/download/{reportId}/csv")
     @ResponseBody
-    public ResponseEntity<ByteArrayResource> downloadCsv(@PathVariable Long reportId) {
+    public ResponseEntity<FileSystemResource> downloadCsv(@PathVariable Long reportId) {
         try {
             GeneratedReport gr = reportRepo.findById(reportId).orElseThrow();
-            var records = discRepo.findByIngestionBatchId(gr.getBatchId());
-            byte[] csv = exportService.generateCsv(records);
+            java.io.File csv = exportService.generateCsvToFile(gr.getBatchId(), null, null, null, null);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Report_" + gr.getBatchId() + ".csv\"")
                     .contentType(MediaType.parseMediaType("text/csv"))
-                    .contentLength(csv.length)
-                    .body(new ByteArrayResource(csv));
+                    .contentLength(csv.length())
+                    .body(new FileSystemResource(csv));
         } catch (Exception e) {
             log.error("CSV download failed for report {}", reportId, e);
             return ResponseEntity.internalServerError().build();
@@ -192,16 +187,15 @@ public class LiveReportController {
 
     @GetMapping("/live/download/{reportId}/pdf")
     @ResponseBody
-    public ResponseEntity<ByteArrayResource> downloadPdf(@PathVariable Long reportId) {
+    public ResponseEntity<FileSystemResource> downloadPdf(@PathVariable Long reportId) {
         try {
             GeneratedReport gr = reportRepo.findById(reportId).orElseThrow();
-            var records = discRepo.findByIngestionBatchId(gr.getBatchId());
-            byte[] pdf = exportService.generatePdf(records, "Audit Report — Batch #" + gr.getBatchId() + " — " + gr.getFileName());
+            java.io.File pdf = exportService.generatePdfToFile(gr.getBatchId(), null, "Audit Report — Batch #" + gr.getBatchId() + " — " + gr.getFileName(), null);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Report_" + gr.getBatchId() + ".pdf\"")
                     .contentType(MediaType.parseMediaType("application/pdf"))
-                    .contentLength(pdf.length)
-                    .body(new ByteArrayResource(pdf));
+                    .contentLength(pdf.length())
+                    .body(new FileSystemResource(pdf));
         } catch (Exception e) {
             log.error("PDF download failed for report {}", reportId, e);
             return ResponseEntity.internalServerError().build();

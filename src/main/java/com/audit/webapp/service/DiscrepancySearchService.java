@@ -6,6 +6,10 @@ import com.audit.webapp.entity.DiscrepancyRecord.DiscrepancyType;
 import com.audit.webapp.repository.DiscrepancyRecordRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
@@ -15,12 +19,16 @@ import java.util.List;
 
 /**
  * Service for searching and filtering discrepancy records (Problem Statement Section 6)
+ * Supports both paginated (scalable) and legacy list queries.
  */
 @Service
 @RequiredArgsConstructor
 public class DiscrepancySearchService {
 
     private final DiscrepancyRecordRepository repository;
+
+    private static final int MAX_PAGE_SIZE = 200;
+    private static final int DEFAULT_PAGE_SIZE = 50;
 
     public DiscrepancyRecord findById(Long id) {
         return repository.findById(id)
@@ -43,9 +51,47 @@ public class DiscrepancySearchService {
         return repository.findAll(spec);
     }
 
+    public Page<DiscrepancyRecord> findByTypeAndBatchPaged(DiscrepancyType type, Long batchId, Pageable pageable) {
+        pageable = sanitizePageable(pageable);
+        Specification<DiscrepancyRecord> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("discrepancyType"), type));
+            if (batchId != null) {
+                predicates.add(cb.equal(root.get("ingestionBatchId"), batchId));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        return repository.findAll(spec, pageable);
+    }
+
     public List<DiscrepancyRecord> search(DiscrepancySearchCriteria criteria) {
         Specification<DiscrepancyRecord> spec = buildSpecification(criteria);
         return repository.findAll(spec);
+    }
+
+    public Page<DiscrepancyRecord> search(DiscrepancySearchCriteria criteria, Pageable pageable) {
+        pageable = sanitizePageable(pageable);
+        Specification<DiscrepancyRecord> spec = buildSpecification(criteria);
+        return repository.findAll(spec, pageable);
+    }
+
+    public long count(DiscrepancySearchCriteria criteria) {
+        Specification<DiscrepancyRecord> spec = buildSpecification(criteria);
+        return repository.count(spec);
+    }
+
+    public Pageable sanitizePageable(Pageable pageable) {
+        if (pageable == null) {
+            return PageRequest.of(0, DEFAULT_PAGE_SIZE, Sort.by(Sort.Direction.DESC, "id"));
+        }
+        int size = pageable.getPageSize();
+        if (size > MAX_PAGE_SIZE) size = MAX_PAGE_SIZE;
+        if (size <= 0) size = DEFAULT_PAGE_SIZE;
+        int page = pageable.getPageNumber();
+        if (page < 0) page = 0;
+        if (page > 1000) page = 1000; // deep offset guard — use keyset export for beyond
+        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by(Sort.Direction.DESC, "id");
+        return PageRequest.of(page, size, sort);
     }
 
     private Specification<DiscrepancyRecord> buildSpecification(DiscrepancySearchCriteria criteria) {
@@ -186,8 +232,10 @@ public class DiscrepancySearchService {
 
         public String getSeverity() { return severity; }
         public void setSeverity(String severity) { this.severity = severity; }
+
         public String getPriority() { return priority; }
         public void setPriority(String priority) { this.priority = priority; }
+
         public String getDisseminationStatus() { return disseminationStatus; }
         public void setDisseminationStatus(String s) { this.disseminationStatus = s; }
         public String getFeedbackStatus() { return feedbackStatus; }

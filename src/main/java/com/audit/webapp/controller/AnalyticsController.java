@@ -3,13 +3,12 @@ package com.audit.webapp.controller;
 import com.audit.webapp.repository.DiscrepancyRecordRepository;
 import com.audit.webapp.repository.IngestionBatchRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @Controller
 @RequiredArgsConstructor
@@ -26,13 +25,8 @@ public class AnalyticsController {
             var byType = discRepo.countByTypeForBatch(latest.getId());
             var byTsp = discRepo.countByTspForBatch(latest.getId());
             var trend = discRepo.countByDateSince(LocalDateTime.now().minusDays(30));
-            // Top alerts: group by alertId
-            var topAlerts = discRepo.findByIngestionBatchId(latest.getId()).stream()
-                    .collect(Collectors.groupingBy(r -> r.getAlertId(), Collectors.counting()))
-                    .entrySet().stream()
-                    .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                    .limit(10)
-                    .toList();
+            // Efficient DB aggregation for top alerts — no Java loading of full batch
+            var topAlerts = discRepo.findTopAlertsByBatchId(latest.getId(), PageRequest.of(0, 10));
             model.addAttribute("byType", byType);
             model.addAttribute("byTsp", byTsp);
             model.addAttribute("trend", trend);

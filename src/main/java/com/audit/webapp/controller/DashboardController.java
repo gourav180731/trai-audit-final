@@ -5,6 +5,9 @@ import com.audit.webapp.entity.IngestionBatch;
 import com.audit.webapp.service.DashboardService;
 import com.audit.webapp.service.DiscrepancySearchService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -12,9 +15,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Main dashboard controller implementing problem statement Section 4 requirements
- */
 @Controller
 @RequiredArgsConstructor
 public class DashboardController {
@@ -24,25 +24,27 @@ public class DashboardController {
 
     @GetMapping("/")
     public String dashboard() {
-        // Single dashboard — live DB only. Old Excel upload flow was confusing as default.
-        // Keep the original dashboard.html reachable only via direct legacy link if needed,
-        // but the root path now lands directly on the live Generate Report / Send Email UI.
         return "redirect:/live";
     }
 
     @GetMapping("/category/{type}")
     public String categoryDetails(@PathVariable DiscrepancyRecord.DiscrepancyType type,
                                    @RequestParam(required = false) Long batchId,
+                                   @RequestParam(defaultValue = "0") int page,
+                                   @RequestParam(defaultValue = "50") int size,
                                    Model model) {
         if (batchId == null) {
             IngestionBatch latest = dashboardService.getLatestCompletedBatch();
             if (latest != null) batchId = latest.getId();
         }
-        
-        List<DiscrepancyRecord> records = searchService.findByTypeAndBatch(type, batchId);
+        size = Math.min(Math.max(size, 10), 200);
+        Page<DiscrepancyRecord> records = searchService.findByTypeAndBatchPaged(type, batchId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
         model.addAttribute("discrepancyType", type);
-        model.addAttribute("records", records);
+        model.addAttribute("records", records.getContent());
+        model.addAttribute("page", records);
         model.addAttribute("batchId", batchId);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
         return "category-detail";
     }
 
@@ -51,8 +53,6 @@ public class DashboardController {
         List<DiscrepancyRecord> records = searchService.findByAlertId(alertId);
         model.addAttribute("alertId", alertId);
         model.addAttribute("records", records);
-        
-        // Group by TSP for drill-down
         Map<String, List<DiscrepancyRecord>> byTsp = dashboardService.groupByTsp(records);
         model.addAttribute("recordsByTsp", byTsp);
         return "alert-detail";

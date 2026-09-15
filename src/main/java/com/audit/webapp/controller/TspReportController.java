@@ -1,33 +1,26 @@
 package com.audit.webapp.controller;
 
 import com.audit.webapp.entity.IngestionBatch;
+import com.audit.webapp.entity.ReportJob;
 import com.audit.webapp.repository.DiscrepancyRecordRepository;
 import com.audit.webapp.repository.IngestionBatchRepository;
-import com.audit.webapp.entity.DiscrepancyRecord;
+import com.audit.webapp.repository.ReportJobRepository;
 import com.audit.webapp.service.ReportExportService;
+import com.audit.webapp.service.ReportJobService;
 import com.audit.webapp.service.TspReportGenerationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.Resource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 
-import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
-/**
- * Controller for TSP-wise report downloads matching sir's manual format.
- */
 @Controller
 @RequestMapping("/reports")
 @RequiredArgsConstructor
@@ -38,141 +31,142 @@ public class TspReportController {
     private final ReportExportService exportService;
     private final IngestionBatchRepository batchRepository;
     private final DiscrepancyRecordRepository discrepancyRepository;
+    private final ReportJobService reportJobService;
+    private final ReportJobRepository reportJobRepository;
 
-    /**
-     * Download all 4 TSP reports as a ZIP file
-     */
     @GetMapping("/download-all-tsp")
-    public ResponseEntity<Resource> downloadAllTspReports(
+    public ResponseEntity<FileSystemResource> downloadAllTspReports(
             @RequestParam(required = false) Long batchId,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
-
         try {
-            // Get batch or use latest
             IngestionBatch batch = getBatch(batchId);
-            if (batch == null) {
-                return ResponseEntity.badRequest().build();
-            }
-
-            // Determine date range
+            if (batch == null) return ResponseEntity.badRequest().build();
             LocalDateTime start = startDate != null ? LocalDateTime.parse(startDate) : getMinDate(batch.getId());
             LocalDateTime end = endDate != null ? LocalDateTime.parse(endDate) : getMaxDate(batch.getId());
-
-            log.info("Generating all TSP reports for batch {}, date range: {} to {}", batch.getId(), start, end);
-
-            // Generate all 4 reports
-            Map<String, byte[]> reports = reportService.generateAllTspReports(batch.getId(), start, end);
-
-            // Create ZIP file
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            try (ZipOutputStream zos = new ZipOutputStream(baos)) {
-                for (Map.Entry<String, byte[]> entry : reports.entrySet()) {
-                    String filename = reportService.generateFilename(entry.getKey(), start, end);
-                    ZipEntry zipEntry = new ZipEntry(filename);
-                    zos.putNextEntry(zipEntry);
-                    zos.write(entry.getValue());
-                    zos.closeEntry();
-                }
-            }
-
-            byte[] zipBytes = baos.toByteArray();
-            ByteArrayResource resource = new ByteArrayResource(zipBytes);
-
-            String zipFilename = "All_TSP_Discrepancies_" + 
-                    start.format(java.time.format.DateTimeFormatter.ofPattern("d_MMMM_yy")) + "_-_" +
-                    end.format(java.time.format.DateTimeFormatter.ofPattern("d_MMMM_yy")) + ".zip";
-
+            log.info("Streaming all TSP reports for batch {}, range: {} to {}", batch.getId(), start, end);
+            File zip = reportService.generateAllTspReportsToFile(batch.getId(), start, end, null);
+            String zipFilename = "All_TSP_Discrepancies_" + start.format(java.time.format.DateTimeFormatter.ofPattern("d_MMMM_yy")) + "_-_" + end.format(java.time.format.DateTimeFormatter.ofPattern("d_MMMM_yy")) + ".zip";
+            FileSystemResource res = new FileSystemResource(zip);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + zipFilename + "\"")
                     .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                    .contentLength(zipBytes.length)
-                    .body(resource);
-
+                    .contentLength(zip.length())
+                    .body(res);
         } catch (Exception e) {
             log.error("Error generating TSP reports", e);
             return ResponseEntity.internalServerError().build();
         }
     }
 
-    /**
-     * Download a single TSP report
-     */
     @GetMapping("/download-tsp")
-    public ResponseEntity<Resource> downloadSingleTspReport(
+    public ResponseEntity<FileSystemResource> downloadSingleTspReport(
             @RequestParam String tsp,
             @RequestParam(required = false) Long batchId,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
-
         try {
-            // Get batch or use latest
             IngestionBatch batch = getBatch(batchId);
-            if (batch == null) {
-                return ResponseEntity.badRequest().build();
-            }
-
-            // Determine date range
+            if (batch == null) return ResponseEntity.badRequest().build();
             LocalDateTime start = startDate != null ? LocalDateTime.parse(startDate) : getMinDate(batch.getId());
             LocalDateTime end = endDate != null ? LocalDateTime.parse(endDate) : getMaxDate(batch.getId());
-
-            log.info("Generating TSP report for {}, batch {}, date range: {} to {}", tsp, batch.getId(), start, end);
-
-            // Generate report
-            byte[] reportBytes = reportService.generateSingleTspReport(batch.getId(), tsp, start, end);
-            ByteArrayResource resource = new ByteArrayResource(reportBytes);
-
+            log.info("Streaming TSP report for {}, batch {}, range: {} to {}", tsp, batch.getId(), start, end);
+            File file = reportService.generateSingleTspReportToFile(batch.getId(), tsp, start, end);
             String filename = reportService.generateFilename(tsp, start, end);
-
+            FileSystemResource res = new FileSystemResource(file);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                     .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                    .contentLength(reportBytes.length)
-                    .body(resource);
-
+                    .contentLength(file.length())
+                    .body(res);
         } catch (Exception e) {
             log.error("Error generating TSP report for " + tsp, e);
             return ResponseEntity.internalServerError().build();
         }
     }
 
-    private IngestionBatch getBatch(Long batchId) {
-        if (batchId != null) {
-            return batchRepository.findById(batchId).orElse(null);
+    // Async job creation for large reports — returns job ID polling
+    @PostMapping("/async/generate")
+    @ResponseBody
+    public ResponseEntity<Map<String,Object>> createAsyncReport(
+            @RequestParam(required = false) Long batchId,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            @RequestParam(required = false) String tsp,
+            @RequestParam(defaultValue = "EXCEL") String format,
+            @RequestParam(required = false) String triggeredBy) {
+        try {
+            IngestionBatch batch = getBatch(batchId);
+            if (batch == null) return ResponseEntity.badRequest().body(Map.of("error","batch not found"));
+            LocalDateTime start = startDate != null ? LocalDateTime.parse(startDate) : getMinDate(batch.getId());
+            LocalDateTime end = endDate != null ? LocalDateTime.parse(endDate) : getMaxDate(batch.getId());
+            String tspFilter = (tsp != null && !tsp.isBlank()) ? tsp : "ALL";
+            ReportJob job = reportJobService.createJob(batch.getId(), start, end, tspFilter, triggeredBy != null? triggeredBy:"web-ui", format);
+            reportJobService.processJobAsync(job.getId());
+            return ResponseEntity.ok(Map.of("jobId", job.getId(), "status", job.getStatus().name()));
+        } catch (Exception e) {
+            log.error("Async report create failed", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
         }
-        // Use latest completed batch
-        return batchRepository.findTopByStatusOrderByIngestionTimeDesc(
-                IngestionBatch.ProcessingStatus.COMPLETED).orElse(null);
+    }
+
+    @GetMapping("/async/status/{jobId}")
+    @ResponseBody
+    public ResponseEntity<Map<String,Object>> jobStatus(@PathVariable Long jobId) {
+        var job = reportJobRepository.findById(jobId).orElse(null);
+        if (job == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(Map.of(
+                "jobId", job.getId(),
+                "status", job.getStatus().name(),
+                "progress", job.getProgressPct() != null? job.getProgressPct():0,
+                "fileName", job.getFileName()!=null? job.getFileName():"",
+                "error", job.getErrorMessage()!=null? job.getErrorMessage():""
+        ));
+    }
+
+    @GetMapping("/async/download/{jobId}")
+    public ResponseEntity<FileSystemResource> downloadJob(@PathVariable Long jobId) {
+        try {
+            File f = reportJobService.getJobFile(jobId);
+            var job = reportJobRepository.findById(jobId).orElseThrow();
+            String ct = job.getFileName().endsWith(".zip") ? "application/zip" : job.getFileName().endsWith(".csv") ? "text/csv" : job.getFileName().endsWith(".pdf") ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + job.getFileName() + "\"")
+                    .contentType(MediaType.parseMediaType(ct))
+                    .contentLength(f.length())
+                    .body(new FileSystemResource(f));
+        } catch (Exception e) {
+            log.error("Download job failed", e);
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    private IngestionBatch getBatch(Long batchId) {
+        if (batchId != null) return batchRepository.findById(batchId).orElse(null);
+        return batchRepository.findTopByStatusOrderByIngestionTimeDesc(IngestionBatch.ProcessingStatus.COMPLETED).orElse(null);
     }
 
     private LocalDateTime getMinDate(Long batchId) {
-        return discrepancyRepository.findByIngestionBatchId(batchId).stream()
-                .map(r -> r.getDetectionTime())
-                .min(LocalDateTime::compareTo)
-                .orElse(LocalDateTime.now().minusDays(7));
+        LocalDateTime v = discrepancyRepository.findMinDetectionTimeByBatchId(batchId);
+        return v != null ? v : LocalDateTime.now().minusDays(7);
     }
 
     private LocalDateTime getMaxDate(Long batchId) {
-        return discrepancyRepository.findByIngestionBatchId(batchId).stream()
-                .map(r -> r.getDetectionTime())
-                .max(LocalDateTime::compareTo)
-                .orElse(LocalDateTime.now());
+        LocalDateTime v = discrepancyRepository.findMaxDetectionTimeByBatchId(batchId);
+        return v != null ? v : LocalDateTime.now();
     }
 
-    // ---- CSV / PDF — real data, no dummy values ----
-
     @GetMapping("/download-csv")
-    public ResponseEntity<Resource> downloadCsv(@RequestParam(required = false) Long batchId) {
+    public ResponseEntity<FileSystemResource> downloadCsv(@RequestParam(required = false) Long batchId) {
         try {
             IngestionBatch batch = getBatch(batchId);
             if (batch == null) return ResponseEntity.badRequest().build();
-            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId());
-            byte[] csv = exportService.generateCsv(records);
+            File csv = exportService.generateCsvToFile(batch.getId(), null, null, null, null);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Discrepancies_batch" + batch.getId() + ".csv\"")
                     .contentType(MediaType.parseMediaType("text/csv"))
-                    .contentLength(csv.length)
-                    .body(new ByteArrayResource(csv));
+                    .contentLength(csv.length())
+                    .body(new FileSystemResource(csv));
         } catch (Exception e) {
             log.error("CSV failed", e);
             return ResponseEntity.internalServerError().build();
@@ -180,17 +174,16 @@ public class TspReportController {
     }
 
     @GetMapping("/download-pdf")
-    public ResponseEntity<Resource> downloadPdf(@RequestParam(required = false) Long batchId) {
+    public ResponseEntity<FileSystemResource> downloadPdf(@RequestParam(required = false) Long batchId) {
         try {
             IngestionBatch batch = getBatch(batchId);
             if (batch == null) return ResponseEntity.badRequest().build();
-            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId());
-            byte[] pdf = exportService.generatePdf(records, "TSP Discrepancy Report — Batch #" + batch.getId() + " — Live DB trai_audit");
+            File pdf = exportService.generatePdfToFile(batch.getId(), null, "TSP Discrepancy Report — Batch #" + batch.getId() + " — Live DB trai_audit", null);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Discrepancies_batch" + batch.getId() + ".pdf\"")
                     .contentType(MediaType.parseMediaType("application/pdf"))
-                    .contentLength(pdf.length)
-                    .body(new ByteArrayResource(pdf));
+                    .contentLength(pdf.length())
+                    .body(new FileSystemResource(pdf));
         } catch (Exception e) {
             log.error("PDF failed", e);
             return ResponseEntity.internalServerError().build();
@@ -198,17 +191,16 @@ public class TspReportController {
     }
 
     @GetMapping("/download-tsp-csv")
-    public ResponseEntity<Resource> downloadTspCsv(@RequestParam String tsp, @RequestParam(required = false) Long batchId) {
+    public ResponseEntity<FileSystemResource> downloadTspCsv(@RequestParam String tsp, @RequestParam(required = false) Long batchId) {
         try {
             IngestionBatch batch = getBatch(batchId);
             if (batch == null) return ResponseEntity.badRequest().build();
-            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId()).stream().filter(r -> r.getTsp().equalsIgnoreCase(tsp)).toList();
-            byte[] csv = exportService.generateCsv(records);
+            File csv = exportService.generateCsvToFile(batch.getId(), tsp, null, null, null);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + tsp.replace(" ","_") + "_batch" + batch.getId() + ".csv\"")
                     .contentType(MediaType.parseMediaType("text/csv"))
-                    .contentLength(csv.length)
-                    .body(new ByteArrayResource(csv));
+                    .contentLength(csv.length())
+                    .body(new FileSystemResource(csv));
         } catch (Exception e) {
             log.error("CSV TSP failed", e);
             return ResponseEntity.internalServerError().build();
@@ -216,17 +208,16 @@ public class TspReportController {
     }
 
     @GetMapping("/download-tsp-pdf")
-    public ResponseEntity<Resource> downloadTspPdf(@RequestParam String tsp, @RequestParam(required = false) Long batchId) {
+    public ResponseEntity<FileSystemResource> downloadTspPdf(@RequestParam String tsp, @RequestParam(required = false) Long batchId) {
         try {
             IngestionBatch batch = getBatch(batchId);
             if (batch == null) return ResponseEntity.badRequest().build();
-            List<DiscrepancyRecord> records = discrepancyRepository.findByIngestionBatchId(batch.getId()).stream().filter(r -> r.getTsp().equalsIgnoreCase(tsp)).toList();
-            byte[] pdf = exportService.generatePdf(records, "TSP Discrepancy Report — " + tsp + " — Batch #" + batch.getId());
+            File pdf = exportService.generatePdfToFile(batch.getId(), tsp, "TSP Discrepancy Report — " + tsp + " — Batch #" + batch.getId(), null);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + tsp.replace(" ","_") + "_batch" + batch.getId() + ".pdf\"")
                     .contentType(MediaType.parseMediaType("application/pdf"))
-                    .contentLength(pdf.length)
-                    .body(new ByteArrayResource(pdf));
+                    .contentLength(pdf.length())
+                    .body(new FileSystemResource(pdf));
         } catch (Exception e) {
             log.error("PDF TSP failed", e);
             return ResponseEntity.internalServerError().build();

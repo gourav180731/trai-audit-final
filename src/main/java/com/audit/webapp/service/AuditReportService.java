@@ -11,17 +11,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
-import java.util.Map;
 
-/**
- * Auditable report lifecycle: persists a GeneratedReport per Generate click,
- * stores file bytes, and links to the IngestionBatch that produced the discrepancies.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -35,33 +32,18 @@ public class AuditReportService {
     @Transactional
     public GeneratedReport generateAndAudit(Long batchId, LocalDateTime from, LocalDateTime to, String tspFilter, String triggeredBy) throws Exception {
         IngestionBatch batch = batchRepo.findById(batchId).orElseThrow();
-        // Build report bytes: if tspFilter specified, single TSP; else all TSPs ZIP
-        byte[] bytes;
+        File tmpFile;
         String fileName;
         if (tspFilter != null && !tspFilter.isBlank() && !tspFilter.equalsIgnoreCase("ALL")) {
-            bytes = reportGen.generateSingleTspReport(batchId, tspFilter, from, to);
+            tmpFile = reportGen.generateSingleTspReportToFile(batchId, tspFilter, from, to);
             fileName = reportGen.generateFilename(tspFilter, from, to);
         } else {
-            // Single combined report for all discrepancies (use first TSP's file as combined)
-            // For simplicity generate a single XLSX containing all TSP data via existing method with a combined sheet
-            // We reuse single-report generation with max range: filter in generator does per-TSP, so we generate ZIP and take it
-            Map<String, byte[]> all = reportGen.generateAllTspReports(batchId, from, to);
-            // For audit we store the ZIP; file name reflects all TSPs
-            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-            try (var zos = new java.util.zip.ZipOutputStream(baos)) {
-                for (var e : all.entrySet()) {
-                    String fn = reportGen.generateFilename(e.getKey(), from, to);
-                    var entry = new java.util.zip.ZipEntry(fn);
-                    zos.putNextEntry(entry);
-                    zos.write(e.getValue());
-                    zos.closeEntry();
-                }
-            }
-            bytes = baos.toByteArray();
+            tmpFile = reportGen.generateAllTspReportsToFile(batchId, from, to, null);
             fileName = "All_TSP_Discrepancies_" + from.toLocalDate() + "_-_" + to.toLocalDate() + ".zip";
         }
 
-        String sha = sha256(bytes);
+        String sha = sha256(tmpFile);
+        long size = tmpFile.length();
         GeneratedReport gr = GeneratedReport.builder()
                 .batchId(batchId)
                 .generatedAt(LocalDateTime.now())
@@ -70,19 +52,18 @@ public class AuditReportService {
                 .dateTo(to)
                 .tspFilter(tspFilter)
                 .fileName(fileName)
-                .fileSizeBytes((long) bytes.length)
+                .fileSizeBytes(size)
                 .discrepancyCount(batch.getTotalDiscrepancyInstances())
                 .checksumSha256(sha)
                 .build();
         gr = reportRepo.save(gr);
 
-        // Persist bytes to a temp auditable file path for email attachment retrieval
-        // (In production replace with S3/object store; for now local file under ./data/reports)
         File dir = new File("./data/reports");
         dir.mkdirs();
         File out = new File(dir, gr.getId() + "_" + fileName);
-        try (FileOutputStream fos = new FileOutputStream(out)) { fos.write(bytes); }
-        log.info("Audited report id={} batch={} file={} sha={}", gr.getId(), batchId, fileName, sha);
+        Files.copy(tmpFile.toPath(), out.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        Files.deleteIfExists(tmpFile.toPath());
+        log.info("Audited report id={} batch={} file={} sha={} size={}", gr.getId(), batchId, fileName, sha, size);
         return gr;
     }
 
@@ -97,8 +78,13 @@ public class AuditReportService {
         return Files.readAllBytes(getReportFile(reportId).toPath());
     }
 
-    private static String sha256(byte[] b) throws Exception {
+    private static String sha256(File f) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
-        return HexFormat.of().formatHex(md.digest(b));
+        try (InputStream is = new FileInputStream(f)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = is.read(buf)) != -1) md.update(buf, 0, n);
+        }
+        return HexFormat.of().formatHex(md.digest());
     }
 }

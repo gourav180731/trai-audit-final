@@ -40,11 +40,8 @@ public class LiveDiscrepancyService {
     private final EntityManager em;
     private final DiscrepancyRecordRepository discrepancyRepo;
     private final IngestionBatchRepository batchRepo;
+    private final DiscrepancyChunkPersister chunkPersister;
 
-    // ---------------------------------------------------------------
-    // Public entry: run all 7 checks over an optional filter window
-    // ---------------------------------------------------------------
-    @Transactional
     public IngestionBatch runLiveChecks(LocalDateTime from, LocalDateTime to, String tspFilter, String triggeredBy) {
         IngestionBatch batch = IngestionBatch.builder()
                 .ingestionTime(LocalDateTime.now())
@@ -80,19 +77,21 @@ public class LiveDiscrepancyService {
 
             final Long bid = batch.getId();
             List<DiscrepancyRecord> toPersist = all.stream().map(r -> toRecord(r, bid)).toList();
-            discrepancyRepo.saveAll(toPersist);
+            log.info("Persisting {} discrepancy records via chunk persister", toPersist.size());
+            chunkPersister.persistChunk(toPersist);
+            long totalPersisted = discrepancyRepo.countByIngestionBatchId(bid);
+            Long distinctAlertsPersisted = discrepancyRepo.countDistinctAlertsByBatchId(bid);
 
             batch.setTotalAlertsProcessed((int) totalAlerts);
             batch.setTotalTspRowsProcessed((int) totalRows);
-            batch.setTotalDiscrepancyInstances(toPersist.size());
-            batch.setTotalAlertsWithDiscrepancies((int) toPersist.stream().map(DiscrepancyRecord::getAlertId).distinct().count());
+            batch.setTotalDiscrepancyInstances((int) totalPersisted);
+            batch.setTotalAlertsWithDiscrepancies(distinctAlertsPersisted != null ? distinctAlertsPersisted.intValue() : 0);
 
             batch.setCountCompleteFailure(c1.size());
+            // c2 splits — zero subscriber checks are now meaningful (actual zero vs null)
             batch.setCountZeroSubscriberWithCellCount(c2a.size());
             batch.setCountZeroSubscriberWithoutCellCount(c2b.size());
             batch.setCountDisseminationCompletedZeroPrefetch(c8.size());
-            // c2 splits: we keep single combined count for now (spec says one check, 3 variants not needed with live columns)
-            // Map c2 to statistics_pending for dashboard compat
             batch.setCountStatisticsPending(c2.size());
             batch.setCountFeedbackDelayExceeds(c3.size());
             batch.setCountPrefetchDurationBreach(c4.size());
@@ -100,10 +99,6 @@ public class LiveDiscrepancyService {
             batch.setCountInordinateRatio(c6.size());
             batch.setCountExpiredNonzero(c7a.size());
             batch.setCountArithmeticMismatch(c7b.size());
-            // legacy zeros still set for compat
-            batch.setCountZeroSubscriberWithCellCount(0);
-            batch.setCountZeroSubscriberWithoutCellCount(0);
-            batch.setCountDisseminationCompletedZeroPrefetch(0);
             batch.setCountDisseminatedAfterExpiry(0);
 
             // Unknown status logging pass
@@ -112,7 +107,7 @@ public class LiveDiscrepancyService {
             batch.setStatus(IngestionBatch.ProcessingStatus.COMPLETED);
             batchRepo.save(batch);
             log.info("Live checks completed batch {}: {} alerts, {} rows, {} discrepancies (c1={}, c2={}, c3={}, c4={}, c5={}, c6={}, c7a={}, c7b={})",
-                    batch.getId(), totalAlerts, totalRows, toPersist.size(), c1.size(), c2.size(), c3.size(), c4.size(), c5.size(), c6.size(), c7a.size(), c7b.size());
+                    batch.getId(), totalAlerts, totalRows, totalPersisted, c1.size(), c2.size(), c3.size(), c4.size(), c5.size(), c6.size(), c7a.size(), c7b.size());
             return batch;
 
         } catch (Exception e) {
@@ -632,4 +627,5 @@ public class LiveDiscrepancyService {
                 + ", subscribers=" + r.getTotalSubscribers()
                 + ", remarks_by_capplatform=" + (r.getRemarksByCapplatform()!=null? r.getRemarksByCapplatform().substring(0, Math.min(200, r.getRemarksByCapplatform().length())) : "");
     }
+
 }
