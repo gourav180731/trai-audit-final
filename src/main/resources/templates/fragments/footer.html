@@ -4,52 +4,56 @@
 <footer th:fragment="govFooter" class="gov-footer" role="contentinfo">
     <div class="gov-footer-grid">
         <div>
-            <div class="gov-footer-brand">TRAI SMS Dissemination Audit System</div>
+            <div class="gov-footer-brand chitchat-title-glow">TRAI SMS Dissemination Audit System</div>
             <div class="gov-footer-desc">
-                CAP Sachet TSP Compliance Monitor — a regulatory audit system for SMS dissemination discrepancies under TRAI oversight. All checks are traceable to live database records.
+                Regulatory oversight portal for SMS dissemination compliance and CAP Sachet validation. Live audit engine powered by PostgreSQL 18 &amp; Spring Boot 3.5.
             </div>
-            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-                <span class="gov-badge gov-badge--neutral">PostgreSQL 18</span>
-                <span class="gov-badge gov-badge--neutral">Spring Boot 3.5</span>
-                <span class="gov-badge gov-badge--info">Live DB: trai_audit</span>
+            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                <span class="gov-badge gov-badge--info">PostgreSQL 18</span>
+                <span class="gov-badge gov-badge--success">Spring Boot 3.5</span>
+                <span class="gov-badge gov-badge--neutral">ChitChat UI</span>
             </div>
         </div>
         <div class="gov-footer-col">
-            <h4>Explore</h4>
+            <h4>Navigation</h4>
             <ul class="gov-footer-links">
-                <li><a th:href="@{/}">Dashboard</a></li>
-                <li><a th:href="@{/search}">Search &amp; Records</a></li>
-                <li><a th:href="@{/analytics}">Analytics</a></li>
-                <li><a th:href="@{/compare}">Batch Comparison</a></li>
+                <li><a th:href="@{/}">Home Dashboard</a></li>
+                <li><a th:href="@{/live}">Live Audit Stream</a></li>
+                <li><a th:href="@{/search}">Search Records</a></li>
+                <li><a th:href="@{/analytics}">Audit Analytics</a></li>
             </ul>
         </div>
         <div class="gov-footer-col">
             <h4>Monitoring</h4>
             <ul class="gov-footer-links">
-                <li><a th:href="@{/category/COMPLETE_FAILURE}">Discrepancies</a></li>
-                <li><a th:href="@{/search}">TSP-wise Records</a></li>
-                <li><a href="#" onclick="alert('See NEEDS_SIGN_OFF.md'); return false;">Audit Assumptions</a></li>
-                <li><a href="#" onclick="alert('Thresholds: audit.threshold.* in application.properties'); return false;">Threshold Configuration</a></li>
+                <li><a th:href="@{/category/COMPLETE_FAILURE}">Complete Failure</a></li>
+                <li><a th:href="@{/category/STATISTICS_PENDING}">Statistics Pending</a></li>
+                <li><a th:href="@{/category/FEEDBACK_DELAY_EXCEEDS_THRESHOLD}">Delay Violations</a></li>
+                <li><a th:href="@{/compare}">Batch Comparison</a></li>
             </ul>
         </div>
         <div class="gov-footer-col">
-            <h4>System</h4>
+            <h4>Preferences</h4>
             <ul class="gov-footer-links">
-                <li><a href="#" onclick="alert('TRAI SMS Dissemination Audit System v1.0'); return false;">Version v1.0</a></li>
-                <li><a href="#" onclick="alert('See NEEDS_SIGN_OFF.md for unresolved assumptions.'); return false;">NEEDS_SIGN_OFF</a></li>
-                <li><a th:href="@{/search}">Search records</a></li>
-                <li><span class="gov-supporting">For official use</span></li>
+                <li><a href="#" onclick="window.setChitChatTheme('dark'); return false;">🌙 Dark Mode</a></li>
+                <li><a href="#" onclick="window.setChitChatTheme('light'); return false;">☀️ Light Aurora</a></li>
+                <li><a href="#" onclick="window.setChitChatTheme('cyberpunk'); return false;">⚡ Cyberpunk Neon</a></li>
+                <li><a href="#" onclick="alert('Thresholds configured in application.properties.'); return false;">System Thresholds</a></li>
             </ul>
         </div>
     </div>
     <div class="gov-footer-bottom">
-        <div>© <span th:text="${#dates.createNow()} ? 2026 : 2026">2026</span> TRAI SMS Dissemination Audit System — Regulatory use only. No affiliation claim with Digital India beyond visual inspiration.</div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap">
-            <a th:href="@{/search}" style="color:inherit">Search</a>
-            <a href="#" onclick="alert('See WEB_APP_README.md'); return false;" style="color:inherit">Documentation</a>
-            <a href="#" onclick="alert('See NEEDS_SIGN_OFF.md'); return false;" style="color:inherit">Legal / Assumptions</a>
+        <div>© <span th:text="${#dates.createNow()} ? 2026 : 2026">2026</span> Telecom Regulatory Authority of India — Regulatory Compliance Portal.</div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap">
+            <a th:href="@{/search}">Search</a>
+            <a th:href="@{/live}">Live Audit</a>
+            <a href="#" onclick="alert('TRAI Audit Engine v1.0 running on ChitChat UI architecture.'); return false;">Architecture</a>
         </div>
     </div>
 </footer>
+<!-- Bootstrap 5 Bundle JS (for tooltips/dropdowns if needed) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- ChitChat Portal JS -->
+<script th:src="@{/js/gov-portal.js(v=20261130)}"></script>
 </body>
 </html>

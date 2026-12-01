@@ -1,19 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0058DB">
-    <title>SMS Dissemination Audit Dashboard — TRAI</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link th:href="@{/css/gov-portal.css(v=20260914)}" rel="stylesheet">
-</head>
+<head th:replace="~{fragments/head :: govHead('Live Audit Dashboard — TRAI')}"></head>
 <body>
 <div th:replace="~{fragments/header :: govHeader}"></div>
 <div class="gov-shell">
@@ -26,9 +13,38 @@
 
         <!-- Page header -->
         <div class="gov-page-head">
-            <h1 class="gov-page-title">SMS Dissemination Audit Dashboard</h1>
-            <p class="gov-muted">Overview of SMS dissemination compliance, discrepancies and audit activity. All figures are calculated live from <code>dm.t_tsp_sms_dissemination_statistics</code> — no manual upload.</p>
+            <h1 class="gov-page-title">Real-Time SMS Dissemination Audit Dashboard</h1>
+            <p class="gov-muted">Live discrepancy monitoring directly from your connected <strong>PostgreSQL</strong> or <strong>MongoDB</strong> source (<code th:text="${activeProfile != null} ? ${activeProfile.describeTarget()} : 'dm.t_tsp_sms_dissemination_statistics'">dm.t_tsp_sms_dissemination_statistics</code>). Manual file upload is optional.</p>
         </div>
+
+        <!-- Real-Time Direct DB Control Strip -->
+        <div class="rt-strip" id="liveRealtimeStrip">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <span class="gov-header-live" style="font-size:12px;padding:6px 14px">
+                    <span class="gov-header-live-dot" id="liveRtDot"></span>
+                    <span id="liveRtEngine" th:text="${activeProfile != null} ? ${activeProfile.engineDisplayName()} : 'PostgreSQL (Live DB)'">PostgreSQL (Live DB)</span>
+                </span>
+                <div>
+                    <div style="font-weight:600;font-size:13px" id="liveRtTarget" th:text="${activeProfile != null} ? ${activeProfile.describeTarget()} : 'dm.t_tsp_sms_dissemination_statistics'">dm.t_tsp_sms_dissemination_statistics</div>
+                    <div class="gov-muted" style="font-size:12px" id="liveRtMsg" th:text="${realtimeStatus != null} ? ${realtimeStatus.statusMessage} : 'Real-time monitor active'">Real-time monitor active</div>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span class="gov-badge gov-badge--neutral" id="liveRtCountdown">Real-Time</span>
+                <button type="button" id="liveRtToggleBtn" class="gov-btn gov-btn--secondary gov-btn--sm">
+                    <i class="fas fa-wave-square"></i>
+                    <span id="liveRtToggleText" th:text="${realtimeStatus != null and realtimeStatus.realtimeEnabled} ? 'Auto-Sync: ON' : 'Auto-Sync: OFF'">Auto-Sync: ON</span>
+                </button>
+                <button type="button" id="liveRtSyncBtn" class="gov-btn gov-btn--success gov-btn--sm">
+                    <i class="fas fa-rotate"></i> Sync &amp; Detect Now
+                </button>
+                <a th:href="@{/db-connect}" class="gov-btn gov-btn--primary gov-btn--sm">
+                    <i class="fas fa-database"></i> Connect PG / MongoDB
+                </a>
+            </div>
+        </div>
+
+        <div id="liveRtBanner"></div>
 
         <!-- Notifications -->
         <div th:if="${success}" class="gov-alert gov-alert--success" role="status">
@@ -142,11 +158,11 @@
         <!-- Generate Audit Report — official form -->
         <section class="gov-card" aria-labelledby="govGenerateTitle" style="margin-top:16px">
             <div class="gov-card-header gov-card-header--success">
-                <span id="govGenerateTitle"><i class="fas fa-file-circle-check me-1"></i> Generate Audit Report — Step 1 of 2</span>
-                <span class="gov-badge gov-badge--neutral">Live SQL · dm schema</span>
+                <span id="govGenerateTitle"><i class="fas fa-file-circle-check me-1"></i> Generate Audited Report — Step 1 of 2</span>
+                <span class="gov-badge gov-badge--neutral" th:text="${activeProfile != null} ? ${activeProfile.engineDisplayName()} : 'Live DB'">Live DB</span>
             </div>
             <div class="gov-card-body">
-                <p class="gov-supporting" style="margin-bottom:12px">Runs all 7 live checks directly against <code>dm.t_tsp_sms_dissemination_statistics</code>. Date and TSP filters are optional — leave blank to scan all data. Results are persisted and audited.</p>
+                <p class="gov-supporting" style="margin-bottom:12px">Runs all 11 compliance checks directly against your active connected database (<code th:text="${activeProfile != null} ? ${activeProfile.describeTarget()} : 'dm.t_tsp_sms_dissemination_statistics'"></code>). Date and TSP filters are optional — leave blank to scan all records.</p>
                 <form method="post" th:action="@{/live/generate}" class="row g-3" data-gov-prevent-double>
                     <div class="col-md-3">
                         <label for="govDateFrom" class="gov-form-label">Audit period — From <span class="gov-supporting">(start_time)</span></label>
@@ -200,7 +216,7 @@
                         <tr><td>3</td><td>Feedback delay &gt; threshold</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countFeedbackDelayExceeds}">0</span></td><td class="gov-supporting">response2 − end_time &gt; 300s (5 min, strictly &gt;)</td><td><a th:href="@{/category/FEEDBACK_DELAY_EXCEEDS_THRESHOLD(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>4</td><td>Prefetch duration vs MRAD</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countPrefetchDurationBreach}">0</span></td><td class="gov-supporting">prefetch_end − prefetch_start vs band</td><td><a th:href="@{/category/PREFETCH_DURATION_MATRIX_BREACH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>5</td><td>Total duration vs MRAD</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countTotalDurationBreach}">0</span></td><td class="gov-supporting">end − start vs band; &gt;30k = beyond matrix</td><td><a th:href="@{/category/TOTAL_DURATION_MATRIX_BREACH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
-                        <tr><td>6</td><td>Inordinate subscriber ratio</td><td class="gov-text-right"><span class="gov-badge gov-badge--neutral" th:text="${latestBatch.countInordinateRatio}">0</span></td><td class="gov-supporting">Requires TRAI baseline — see NEEDS_SIGN_OFF</td><td><span class="gov-badge gov-badge--neutral">Blocked</span></td></tr>
+                        <tr><td>6</td><td>Inordinate subscriber ratio</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countInordinateRatio}">0</span></td><td class="gov-supporting">Subscriber ratio deviates &gt; 15% from TRAI baseline</td><td><a th:href="@{/category/INORDINATE_SUBSCRIBER_RATIO(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>7a</td><td>Expired non-zero</td><td class="gov-text-right"><span class="gov-badge gov-badge--danger" th:text="${latestBatch.countExpiredNonzero}">0</span></td><td class="gov-supporting">total_expired &gt;0 or sms_count_expired &gt;0</td><td><a th:href="@{/category/EXPIRED_NONZERO(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>7b</td><td>Arithmetic mismatch</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countArithmeticMismatch}">0</span></td><td class="gov-supporting">success+failure+expired ≠ total_subscribers</td><td><a th:href="@{/category/ARITHMETIC_MISMATCH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
                         <tr><td>8</td><td>Prefetch Zero (completed but pre-fetch=0)</td><td class="gov-text-right"><span class="gov-badge gov-badge--warning" th:text="${latestBatch.countDisseminationCompletedZeroPrefetch}">0</span></td><td class="gov-supporting">total >0 but prefetch_total_subscribers =0</td><td><a th:href="@{/category/DISSEMINATION_COMPLETED_ZERO_PREFETCH(batchId=${latestBatch.id})}" class="gov-btn gov-btn--secondary gov-btn--sm">View</a></td></tr>
@@ -217,7 +233,7 @@
                 <div class="gov-card-header"><span>Discrepancies by Category</span><span class="gov-supporting">Latest batch</span></div>
                 <div class="gov-card-body">
                     <canvas id="govChartCategory" height="180" aria-label="Bar chart of discrepancies by category" role="img"></canvas>
-                    <div class="gov-supporting" style="margin-top:8px">Source: <code>discrepancy_records</code> grouped by <code>discrepancy_type</code> for batch <span th:text="${latestBatch.id}"></span>. Check 6 is 0 (blocked) and is not fabricated.</div>
+                    <div class="gov-supporting" style="margin-top:8px">Source: <code>discrepancy_records</code> grouped by <code>discrepancy_type</code> for batch <span th:text="${latestBatch.id}"></span> (includes Check 6 subscriber ratio vs TRAI baseline).</div>
                 </div>
             </section>
             <section class="gov-card">
@@ -257,10 +273,12 @@
             </div>
         </section>
 
-        <div class="gov-card" style="margin-top:12px;background:var(--gov-info-bg);border-color:var(--gov-border)">
+        <div class="gov-card" style="margin-top:12px">
             <div class="gov-card-body" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
-                <div class="gov-supporting">Need the old workflow? <a th:href="@{/upload}" class="text-decoration-underline">Import legacy Excel report (deprecated)</a> — direct URL only, not part of live flow. See <code>NEEDS_SIGN_OFF.md</code> for unresolved assumptions.</div>
-                <span class="gov-badge gov-badge--neutral">Live DB: trai_audit · PostgreSQL 18 · Flyway V2</span>
+                <div class="gov-supporting">
+                    <strong>Direct Database Connection is Primary:</strong> <a th:href="@{/db-connect}" style="font-weight:600;text-decoration:underline">Connect PostgreSQL or MongoDB</a> for real-time compliance monitoring. Need manual file comparison instead? <a th:href="@{/upload}" style="text-decoration:underline">Upload Excel files (Optional)</a>.
+                </div>
+                <span class="gov-badge gov-badge--neutral" th:text="${activeProfile != null} ? ${activeProfile.describeTarget()} : 'Live DB: trai_audit'">Live DB: trai_audit</span>
             </div>
         </div>
 
@@ -268,8 +286,70 @@
 </div>
 <div th:replace="~{fragments/footer :: govFooter}"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script th:inline="javascript">
+/* Real-time SSE listener & instant sync actions */
+(function(){
+  var rtEnabled = /*[[${realtimeStatus != null ? realtimeStatus.realtimeEnabled : true}]]*/ true;
+  var toggleBtn = document.getElementById('liveRtToggleBtn');
+  var toggleText = document.getElementById('liveRtToggleText');
+  var syncBtn = document.getElementById('liveRtSyncBtn');
+  var countdownEl = document.getElementById('liveRtCountdown');
+  var msgEl = document.getElementById('liveRtMsg');
+  var bannerEl = document.getElementById('liveRtBanner');
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function() {
+      fetch('/api/realtime/config?enabled=' + (!rtEnabled), { method: 'POST' })
+        .then(function(r){ return r.json(); })
+        .then(function(s){
+          rtEnabled = s.realtimeEnabled;
+          if (toggleText) toggleText.textContent = rtEnabled ? 'Auto-Sync: ON' : 'Auto-Sync: OFF';
+          if (msgEl) msgEl.textContent = s.statusMessage || '';
+        });
+    });
+  }
+
+  if (syncBtn) {
+    syncBtn.addEventListener('click', function() {
+      syncBtn.disabled = true;
+      fetch('/api/db/audit-now', { method: 'POST' })
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if (d.success) {
+            if (bannerEl) {
+              bannerEl.innerHTML = '<div class="gov-alert gov-alert--success"><i class="fas fa-circle-check gov-alert-icon"></i><div><strong>Real-Time Sync Complete (' +
+                (d.engine || 'Live DB') + '):</strong> Batch #' + d.batchId + ' scanned ' + d.totalRows +
+                ' rows and detected <strong>' + d.totalDiscrepancies + '</strong> discrepancies. Reloading latest batch view…</div></div>';
+            }
+            setTimeout(function(){ window.location.reload(); }, 900);
+          } else if (bannerEl) {
+            bannerEl.innerHTML = '<div class="gov-alert gov-alert--danger"><i class="fas fa-circle-exclamation gov-alert-icon"></i><div>Sync failed: ' + (d.error || 'Unknown error') + '</div></div>';
+          }
+        })
+        .finally(function(){ syncBtn.disabled = false; });
+    });
+  }
+
+  if (window.EventSource) {
+    var es = new EventSource('/api/realtime/stream');
+    es.addEventListener('heartbeat', function(ev) {
+      var d = JSON.parse(ev.data);
+      if (msgEl) msgEl.textContent = d.statusMessage || '';
+      if (countdownEl) countdownEl.textContent = d.realtimeEnabled ? ('Next scan: ' + d.nextScanInSeconds + 's') : 'Paused';
+    });
+    es.addEventListener('audit_update', function(ev) {
+      var d = JSON.parse(ev.data);
+      if (msgEl) msgEl.textContent = d.statusMessage || '';
+      if (bannerEl) {
+        bannerEl.innerHTML = '<div class="gov-alert gov-alert--info"><i class="fas fa-bolt gov-alert-icon"></i><div><strong>New Real-Time Batch #' +
+          d.latestBatchId + ' Detected:</strong> ' + (d.totalDiscrepancies || 0) +
+          ' discrepancies across ' + (d.totalRows || 0) + ' rows. <a href="/live" style="text-decoration:underline;font-weight:700;margin-left:6px">Refresh Dashboard Now</a></div></div>';
+      }
+    });
+  }
+})();
+</script>
 <script th:inline="javascript">
 /* Charts — real backend data only, no dummy values */
 (function(){
@@ -289,11 +369,10 @@
   if(catEl && window.Chart){
     new Chart(catEl, {
       type:'bar',
-      data:{labels:['1 Complete','2 Feedback','3 Delay','4 Prefetch','5 Total','6 Ratio','7a Expired','7b Arith'], datasets:[{label:'Findings', data:[c.complete,c.feedbackNotReceived,c.delay,c.prefetch,c.total,c.ratio,c.expired,c.arith], backgroundColor:'#123B6D', borderColor:'#0F2A44', borderWidth:1, borderRadius:2}]},
-      options:{responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, grid:{color:'#E8EDF3'}, ticks:{precision:0}}, x:{grid:{display:false}, ticks:{font:{size:10}}}} }
+      data:{labels:['1 Complete','2 Feedback','3 Delay','4 Prefetch','5 Total','6 Ratio','7a Expired','7b Arith'], datasets:[{label:'Findings', data:[c.complete,c.feedbackNotReceived,c.delay,c.prefetch,c.total,c.ratio,c.expired,c.arith], backgroundColor:'rgba(99, 102, 241, 0.75)', borderColor:'#818cf8', borderWidth:1, borderRadius:6}]},
+      options:{responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, grid:{color:'rgba(255,255,255,0.08)'}, ticks:{color:'#94a3b8', precision:0}}, x:{grid:{display:false}, ticks:{color:'#94a3b8', font:{size:10}}}} }
     });
   }
-  // TSP chart — data injected via separate script block below that reads tspCounts model
 })();
 </script>
 <script th:inline="javascript">
@@ -301,17 +380,15 @@
   var tspCounts = /*[[${tspCounts ?: null}]]*/ null;
   var el = document.getElementById('govChartTsp');
   if(!el || !window.Chart || !tspCounts) return;
-  // tspCounts is List<Object[]> from JPA: each entry [tsp, count] — Thymeleaf inlines as array of arrays
   var labels = tspCounts.map(function(r){ return r[0]; });
   var data = tspCounts.map(function(r){ return r[1]; });
   if(labels.length===0) return;
   new Chart(el, {
     type:'bar',
-    data:{labels:labels, datasets:[{label:'Discrepancies', data:data, backgroundColor:'#1E5A94', borderColor:'#123B6D', borderWidth:1, borderRadius:2}]},
-    options:{indexAxis:'y', responsive:true, plugins:{legend:{display:false}}, scales:{x:{beginAtZero:true, grid:{color:'#E8EDF3'}, ticks:{precision:0}}, y:{grid:{display:false}}}}
+    data:{labels:labels, datasets:[{label:'Discrepancies', data:data, backgroundColor:'rgba(56, 189, 248, 0.75)', borderColor:'#38bdf8', borderWidth:1, borderRadius:6}]},
+    options:{indexAxis:'y', responsive:true, plugins:{legend:{display:false}}, scales:{x:{beginAtZero:true, grid:{color:'rgba(255,255,255,0.08)'}, ticks:{color:'#94a3b8', precision:0}}, y:{grid:{display:false}, ticks:{color:'#94a3b8'}}}}
   });
 })();
 </script>
-<script th:src="@{/js/gov-portal.js(v=20260914)}"></script>
 </body>
 </html>

@@ -35,6 +35,7 @@ public class DiscrepancyRow {
     // prefetch
     private LocalDateTime prefetchStartTime;
     private LocalDateTime prefetchEndTime;
+    private Long prefetchTotalSubscribers;
 
     // counts for integrity
     private Long totalDeliverySuccess;

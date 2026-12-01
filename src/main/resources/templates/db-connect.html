@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/head :: govHead('Direct Database & Real-Time Audit — TRAI')}"></head>
+<body>
+<div th:replace="~{fragments/header :: govHeader}"></div>
+<div class="gov-shell">
+    <div th:replace="~{fragments/sidebar :: govSidebar(active='db-connect')}"></div>
+    <main class="gov-main">
+        <nav class="gov-breadcrumb" aria-label="Breadcrumb">
+            <a th:href="@{/live}">Live Audit</a>
+            <span class="gov-breadcrumb-sep">›</span>
+            <span>Direct DB Connect (PostgreSQL / MongoDB)</span>
+        </nav>
+
+        <div class="gov-page-head">
+            <h1 class="gov-page-title"><i class="fas fa-database" style="color:#818cf8"></i> Direct Database &amp; Real-Time Audit</h1>
+            <p class="gov-muted">
+                <strong>Primary workflow:</strong> Connect directly to <strong>PostgreSQL</strong> or <strong>MongoDB</strong> to scan TSP SMS dissemination records and detect discrepancies in real time — manual file upload is completely optional.
+            </p>
+        </div>
+
+        <!-- Live Real-Time Control Strip -->
+        <div class="rt-strip">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <span class="gov-header-live" id="rtConnBadge" style="font-size:12px;padding:6px 14px">
+                    <span class="gov-header-live-dot" id="rtConnDot"></span>
+                    <span id="rtActiveEngineLabel" th:text="${activeProfile.engineDisplayName()}">PostgreSQL (Live DB)</span>
+                </span>
+                <div>
+                    <div style="font-weight:600;font-size:13.5px" id="rtActiveTarget" th:text="${activeProfile.describeTarget()}">PostgreSQL · dm.t_tsp_sms_dissemination_statistics</div>
+                    <div class="gov-muted" style="font-size:12px" id="rtStatusMessage" th:text="${realtimeStatus.statusMessage}">Real-time monitor active</div>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <select id="rtIntervalSelect" class="gov-select" style="width:auto;padding:6px 12px;font-size:12px" aria-label="Real-time poll interval">
+                    <option value="5" th:selected="${realtimeStatus.pollIntervalSeconds == 5}">Every 5s</option>
+                    <option value="10" th:selected="${realtimeStatus.pollIntervalSeconds == 10}">Every 10s</option>
+                    <option value="30" th:selected="${realtimeStatus.pollIntervalSeconds == 30}">Every 30s</option>
+                    <option value="60" th:selected="${realtimeStatus.pollIntervalSeconds == 60}">Every 60s</option>
+                </select>
+                <button type="button" id="rtToggleBtn" class="gov-btn gov-btn--secondary gov-btn--sm">
+                    <i class="fas fa-wave-square"></i>
+                    <span id="rtToggleText" th:text="${realtimeStatus.realtimeEnabled} ? 'Real-Time: ON' : 'Real-Time: OFF'">Real-Time: ON</span>
+                </button>
+                <button type="button" id="rtSyncNowBtn" class="gov-btn gov-btn--success gov-btn--sm">
+                    <i class="fas fa-rotate"></i> Scan Discrepancies Now
+                </button>
+            </div>
+        </div>
+
+        <!-- Step 1: Choose Database Engine -->
+        <section class="gov-card">
+            <div class="gov-card-header">
+                <span><i class="fas fa-plug me-1"></i> 1. Select Live Database Source</span>
+                <span class="gov-badge gov-badge--info">PostgreSQL &amp; MongoDB Supported</span>
+            </div>
+            <div class="gov-card-body">
+                <div class="db-engine-grid">
+                    <button type="button" class="db-engine-card" data-engine="POSTGRESQL_BUILTIN"
+                            th:classappend="${activeProfile.engine.name() == 'POSTGRESQL_BUILTIN'} ? 'is-selected'">
+                        <div style="display:flex;justify-content:space-between;align-items:center">
+                            <span style="font-weight:700;font-size:15px"><i class="fas fa-server me-2" style="color:#60a5fa"></i>Built-in PostgreSQL</span>
+                            <span class="gov-badge gov-badge--success">Default</span>
+                        </div>
+                        <div class="gov-muted" style="font-size:12px">Direct live SQL against configured <code>dm.t_tsp_sms_dissemination_statistics</code></div>
+                    </button>
+
+                    <button type="button" class="db-engine-card" data-engine="POSTGRESQL_EXTERNAL"
+                            th:classappend="${activeProfile.engine.name() == 'POSTGRESQL_EXTERNAL'} ? 'is-selected'">
+                        <div style="display:flex;justify-content:space-between;align-items:center">
+                            <span style="font-weight:700;font-size:15px"><i class="fas fa-database me-2" style="color:#818cf8"></i>External PostgreSQL</span>
+                            <span class="gov-badge gov-badge--info">Custom Host</span>
+                        </div>
+                        <div class="gov-muted" style="font-size:12px">Connect any remote/local PostgreSQL instance, schema, table &amp; baseline table</div>
+                    </button>
+
+                    <button type="button" class="db-engine-card" data-engine="MONGODB"
+                            th:classappend="${activeProfile.engine.name() == 'MONGODB'} ? 'is-selected'">
+                        <div style="display:flex;justify-content:space-between;align-items:center">
+                            <span style="font-weight:700;font-size:15px"><i class="fas fa-leaf me-2" style="color:#4ade80"></i>MongoDB Direct</span>
+                            <span class="gov-badge gov-badge--info">NoSQL / Atlas</span>
+                        </div>
+                        <div class="gov-muted" style="font-size:12px">Connect via <code>mongodb://</code> or <code>mongodb+srv://</code> URI and collection</div>
+                    </button>
+                </div>
+
+                <!-- Built-in PostgreSQL Panel -->
+                <div id="panelBuiltinPg" class="db-config-panel" th:style="${activeProfile.engine.name() == 'POSTGRESQL_BUILTIN'} ? '' : 'display:none'">
+                    <div class="gov-alert gov-alert--success" style="margin-bottom:0">
+                        <i class="fas fa-circle-check gov-alert-icon"></i>
+                        <div>
+                            <strong>Built-in PostgreSQL Ready:</strong> Queries <code>dm.t_tsp_sms_dissemination_statistics</code> directly with zero extra configuration. Ideal for immediate real-time TRAI auditing.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- External PostgreSQL Panel -->
+                <div id="panelExternalPg" class="db-config-panel" th:style="${activeProfile.engine.name() == 'POSTGRESQL_EXTERNAL'} ? '' : 'display:none'">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="gov-form-label" for="pgHost">Host</label>
+                            <input type="text" id="pgHost" class="gov-input" th:value="${activeProfile.pgHost}" placeholder="localhost">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="gov-form-label" for="pgPort">Port</label>
+                            <input type="number" id="pgPort" class="gov-input" th:value="${activeProfile.pgPort}" placeholder="5432">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="gov-form-label" for="pgDatabase">Database</label>
+                            <input type="text" id="pgDatabase" class="gov-input" th:value="${activeProfile.pgDatabase}" placeholder="trai_audit">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="gov-form-label" for="pgSchema">Schema</label>
+                            <input type="text" id="pgSchema" class="gov-input" th:value="${activeProfile.pgSchema}" placeholder="dm">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="gov-form-label" for="pgTable">Statistics Table</label>
+                            <input type="text" id="pgTable" class="gov-input" th:value="${activeProfile.pgTable}" placeholder="t_tsp_sms_dissemination_statistics">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="gov-form-label" for="pgBaselineTable">Baseline Table (Optional)</label>
+                            <input type="text" id="pgBaselineTable" class="gov-input" th:value="${activeProfile.pgBaselineTable}" placeholder="e.g. trai_baseline (optional)">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="gov-form-label" for="pgUsername">Username</label>
+                            <input type="text" id="pgUsername" class="gov-input" th:value="${activeProfile.pgUsername}" placeholder="postgres">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="gov-form-label" for="pgPassword">Password</label>
+                            <input type="password" id="pgPassword" class="gov-input" placeholder="••••••••">
+                        </div>
+                        <div class="col-12">
+                            <label class="gov-form-label" for="pgJdbcUrl">Custom JDBC URL Override (Optional)</label>
+                            <input type="text" id="pgJdbcUrl" class="gov-input" th:value="${activeProfile.pgJdbcUrl}" placeholder="Leave blank to build from host/port/database, or enter jdbc:postgresql://...">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MongoDB Panel -->
+                <div id="panelMongoDb" class="db-config-panel" th:style="${activeProfile.engine.name() == 'MONGODB'} ? '' : 'display:none'">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="gov-form-label" for="mongoUri">MongoDB Connection URI</label>
+                            <input type="text" id="mongoUri" class="gov-input" th:value="${activeProfile.mongoUri}" placeholder="mongodb://localhost:27017 or mongodb+srv://user:pass@cluster...">
+                            <div class="gov-form-hint">Supports standalone, replica set, or Atlas SRV URIs</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="gov-form-label" for="mongoDatabase">Database Name</label>
+                            <input type="text" id="mongoDatabase" class="gov-input" th:value="${activeProfile.mongoDatabase}" placeholder="trai_audit">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="gov-form-label" for="mongoCollection">Dissemination Collection</label>
+                            <input type="text" id="mongoCollection" class="gov-input" th:value="${activeProfile.mongoCollection}" placeholder="t_tsp_sms_dissemination_statistics">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="gov-form-label" for="mongoBaselineCollection">TRAI Baseline Collection (Optional)</label>
+                            <input type="text" id="mongoBaselineCollection" class="gov-input" th:value="${activeProfile.mongoBaselineCollection}" placeholder="Optional baseline collection (defaults to national TRAI shares)">
+                        </div>
+                        <div class="col-md-6" style="display:flex;align-items:flex-end">
+                            <div class="gov-muted" style="font-size:12px">
+                                Accepts both <code>snake_case</code> (<code>tsp_name</code>, <code>total_subscribers</code>) and <code>camelCase</code> (<code>tspName</code>, <code>totalSubscribers</code>) MongoDB document fields.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;align-items:center">
+                    <button type="button" id="btnTestConn" class="gov-btn gov-btn--secondary gov-btn--lg">
+                        <i class="fas fa-stethoscope"></i> Test Connection &amp; Preview Rows
+                    </button>
+                    <button type="button" id="btnConnectActivate" class="gov-btn gov-btn--primary gov-btn--lg">
+                        <i class="fas fa-bolt"></i> Connect Primary DB &amp; Detect Discrepancies
+                    </button>
+                    <a th:href="@{/live}" class="gov-btn gov-btn--success">
+                        <i class="fas fa-gauge-high"></i> Open Live Dashboard
+                    </a>
+                </div>
+
+                <div id="dbActionFeedback" style="margin-top:16px"></div>
+            </div>
+        </section>
+
+        <!-- Step 2: Live Preview & Real-Time Discrepancy Feed -->
+        <div class="gov-panel-grid">
+            <section class="gov-card">
+                <div class="gov-card-header">
+                    <span><i class="fas fa-table me-1"></i> Live Source Preview</span>
+                    <span class="gov-badge gov-badge--neutral" id="previewCountBadge"
+                          th:text="${initialTest.connected} ? (${initialTest.recordCount} + ' records') : 'Not connected'">0 records</span>
+                </div>
+                <div class="gov-card-body">
+                    <div id="previewMeta" class="gov-muted" style="font-size:12.5px;margin-bottom:12px">
+                        <span th:if="${initialTest.connected}">
+                            Connected to <strong th:text="${initialTest.target}"></strong> ·
+                            Latency <strong th:text="${initialTest.latencyMs} + 'ms'"></strong> ·
+                            <span th:text="${initialTest.serverVersion}"></span>
+                        </span>
+                        <span th:unless="${initialTest.connected}" th:text="${initialTest.errorMessage}">Disconnected</span>
+                    </div>
+                    <div class="gov-table-wrap">
+                        <table class="gov-table" id="previewRowsTable">
+                            <thead>
+                                <tr>
+                                    <th>Identifier</th>
+                                    <th>TSP</th>
+                                    <th>Status</th>
+                                    <th class="gov-text-right">Cells</th>
+                                    <th class="gov-text-right">Subscribers</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewRowsBody">
+                                <tr th:each="row : ${initialTest.sampleRows}">
+                                    <td><code th:text="${row['identifier'] ?: row['alert_id'] ?: row['_id']}">—</code></td>
+                                    <td th:text="${row['tsp_name'] ?: row['tspName'] ?: '—'}">—</td>
+                                    <td><span class="gov-badge gov-badge--neutral" th:text="${row['status'] ?: '—'}">—</span></td>
+                                    <td class="gov-text-right" th:text="${row['total_cell_count'] ?: row['totalCellCount'] ?: '—'}">—</td>
+                                    <td class="gov-text-right" th:text="${row['total_subscribers'] ?: row['totalSubscribers'] ?: '—'}">—</td>
+                                </tr>
+                                <tr th:if="${initialTest.sampleRows == null or #lists.isEmpty(initialTest.sampleRows)}">
+                                    <td colspan="5" class="gov-muted">No sample records to preview yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section class="gov-card">
+                <div class="gov-card-header">
+                    <span><i class="fas fa-wave-square me-1"></i> Real-Time Discrepancy Stream (SSE)</span>
+                    <span class="gov-badge gov-badge--success" id="sseStateBadge">Streaming</span>
+                </div>
+                <div class="gov-card-body">
+                    <div class="gov-muted" style="font-size:12.5px;margin-bottom:12px">
+                        Automatically detects database additions/changes and pushes live TRAI check results without manual file upload.
+                    </div>
+                    <div class="rt-feed-list" id="rtLiveFeed">
+                        <div class="rt-feed-item">
+                            <span><i class="fas fa-satellite-dish me-2" style="color:#60a5fa"></i>Listening to real-time SSE stream…</span>
+                            <span class="gov-badge gov-badge--neutral" id="rtCountdownBadge">Live</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="gov-alert gov-alert--info">
+            <i class="fas fa-circle-info gov-alert-icon"></i>
+            <div>
+                Want to compare two static <code>.xlsx</code> files manually instead? <a th:href="@{/upload}" style="font-weight:600;text-decoration:underline">Open Manual File Upload (Optional)</a> — kept available as an optional fallback.
+            </div>
+        </div>
+    </main>
+</div>
+
+<div th:replace="~{fragments/footer :: govFooter}"></div>
+<script th:inline="javascript">
+(function () {
+    'use strict';
+
+    var selectedEngine = /*[[${activeProfile.engine.name()}]]*/ 'POSTGRESQL_BUILTIN';
+
+    var engineCards = document.querySelectorAll('.db-engine-card');
+    var panelBuiltin = document.getElementById('panelBuiltinPg');
+    var panelExtPg = document.getElementById('panelExternalPg');
+    var panelMongo = document.getElementById('panelMongoDb');
+    var feedbackEl = document.getElementById('dbActionFeedback');
+
+    function updateEnginePanels(engine) {
+        selectedEngine = engine;
+        engineCards.forEach(function (c) {
+            c.classList.toggle('is-selected', c.getAttribute('data-engine') === engine);
+        });
+        panelBuiltin.style.display = engine === 'POSTGRESQL_BUILTIN' ? '' : 'none';
+        panelExtPg.style.display = engine === 'POSTGRESQL_EXTERNAL' ? '' : 'none';
+        panelMongo.style.display = engine === 'MONGODB' ? '' : 'none';
+    }
+
+    engineCards.forEach(function (card) {
+        card.addEventListener('click', function () {
+            updateEnginePanels(card.getAttribute('data-engine'));
+        });
+    });
+
+    function buildProfilePayload() {
+        return {
+            engine: selectedEngine,
+            pgHost: document.getElementById('pgHost').value,
+            pgPort: parseInt(document.getElementById('pgPort').value || '5432', 10),
+            pgDatabase: document.getElementById('pgDatabase').value,
+            pgSchema: document.getElementById('pgSchema').value,
+            pgTable: document.getElementById('pgTable').value,
+            pgBaselineTable: document.getElementById('pgBaselineTable').value,
+            pgUsername: document.getElementById('pgUsername').value,
+            pgPassword: document.getElementById('pgPassword').value,
+            pgJdbcUrl: document.getElementById('pgJdbcUrl').value,
+            mongoUri: document.getElementById('mongoUri').value,
+            mongoDatabase: document.getElementById('mongoDatabase').value,
+            mongoCollection: document.getElementById('mongoCollection').value,
+            mongoBaselineCollection: document.getElementById('mongoBaselineCollection').value
+        };
+    }
+
+    function showFeedback(type, html) {
+        feedbackEl.innerHTML = '<div class="gov-alert gov-alert--' + type + '"><i class="fas ' +
+            (type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation') +
+            ' gov-alert-icon"></i><div>' + html + '</div></div>';
+    }
+
+    function renderPreviewRows(testRes) {
+        var badge = document.getElementById('previewCountBadge');
+        var meta = document.getElementById('previewMeta');
+        var tbody = document.getElementById('previewRowsBody');
+
+        if (!testRes.connected) {
+            badge.textContent = 'Connection Failed';
+            meta.innerHTML = '<span style="color:#fca5a5">' + escapeHtml(testRes.errorMessage || 'Failed to connect') + '</span>';
+            tbody.innerHTML = '<tr><td colspan="5" class="gov-muted">Unable to fetch preview records.</td></tr>';
+            return;
+        }
+
+        badge.textContent = (testRes.recordCount || 0) + ' records';
+        meta.innerHTML = 'Connected to <strong>' + escapeHtml(testRes.target) + '</strong> · Latency <strong>' +
+            testRes.latencyMs + 'ms</strong> · ' + escapeHtml(testRes.serverVersion || '');
+
+        var rows = testRes.sampleRows || [];
+        if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="gov-muted">Connected, but table/collection currently has 0 rows.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(function (r) {
+            var id = r.identifier || r.alert_id || r.alertId || r._id || '—';
+            var tsp = r.tsp_name || r.tspName || r.tsp || '—';
+            var status = r.status || '—';
+            var cells = r.total_cell_count ?? r.totalCellCount ?? r.cell_count ?? '—';
+            var subs = r.total_subscribers ?? r.totalSubscribers ?? r.subscriber_count ?? '—';
+            return '<tr><td><code>' + escapeHtml(String(id)) + '</code></td><td>' + escapeHtml(String(tsp)) +
+                '</td><td><span class="gov-badge gov-badge--neutral">' + escapeHtml(String(status)) +
+                '</span></td><td class="gov-text-right">' + escapeHtml(String(cells)) +
+                '</td><td class="gov-text-right">' + escapeHtml(String(subs)) + '</td></tr>';
+        }).join('');
+    }
+
+    document.getElementById('btnTestConn').addEventListener('click', function () {
+        var btn = this;
+        btn.disabled = true;
+        fetch('/api/db/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildProfilePayload())
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            renderPreviewRows(res);
+            if (res.connected) {
+                showFeedback('success', '<strong>Connection Verified:</strong> ' + escapeHtml(res.engine) +
+                    ' · Found <strong>' + res.recordCount + '</strong> records in <strong>' + res.latencyMs + 'ms</strong>.');
+            } else {
+                showFeedback('danger', '<strong>Connection Failed:</strong> ' + escapeHtml(res.errorMessage));
+            }
+        })
+        .catch(function (err) {
+            showFeedback('danger', 'Request failed: ' + escapeHtml(err.message));
+        })
+        .finally(function () { btn.disabled = false; });
+    });
+
+    document.getElementById('btnConnectActivate').addEventListener('click', function () {
+        var btn = this;
+        btn.disabled = true;
+        showFeedback('info', 'Connecting directly to database and running all TRAI compliance checks…');
+        fetch('/api/db/connect?runAuditNow=true', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildProfilePayload())
+        })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+            if (!res.ok || !res.data.activated) {
+                if (res.data && res.data.test) renderPreviewRows(res.data.test);
+                showFeedback('danger', '<strong>Activation Failed:</strong> ' + escapeHtml(res.data.error || 'Unable to connect'));
+                return;
+            }
+            var d = res.data;
+            if (d.test) renderPreviewRows(d.test);
+            document.getElementById('rtActiveEngineLabel').textContent = d.engine;
+            document.getElementById('rtActiveTarget').textContent = d.activeTarget;
+            showFeedback('success',
+                '<strong>Connected &amp; Audited (' + escapeHtml(d.engine) + '):</strong> Batch #' + d.batchId +
+                ' scanned <strong>' + d.totalAlerts + '</strong> alerts / <strong>' + d.totalRows +
+                '</strong> rows and flagged <strong>' + d.totalDiscrepancies + '</strong> discrepancies. ' +
+                '<a href="/live" style="text-decoration:underline;font-weight:700;margin-left:8px">View Dashboard →</a>' +
+                (d.reportId ? ' <a href="/live/preview/' + d.reportId + '" style="text-decoration:underline;font-weight:700;margin-left:8px">Preview Report →</a>' : ''));
+        })
+        .catch(function (err) {
+            showFeedback('danger', 'Activation error: ' + escapeHtml(err.message));
+        })
+        .finally(function () { btn.disabled = false; });
+    });
+
+    // Real-time stream + controls
+    var rtToggleBtn = document.getElementById('rtToggleBtn');
+    var rtToggleText = document.getElementById('rtToggleText');
+    var rtIntervalSelect = document.getElementById('rtIntervalSelect');
+    var rtEnabled = /*[[${realtimeStatus.realtimeEnabled}]]*/ true;
+
+    function pushRealtimeConfig(enabled, interval) {
+        fetch('/api/realtime/config?enabled=' + enabled + '&intervalSeconds=' + interval, { method: 'POST' })
+            .then(function (r) { return r.json(); })
+            .then(function (s) {
+                rtEnabled = s.realtimeEnabled;
+                rtToggleText.textContent = rtEnabled ? 'Real-Time: ON' : 'Real-Time: OFF';
+                document.getElementById('rtStatusMessage').textContent = s.statusMessage || '';
+            });
+    }
+
+    rtToggleBtn.addEventListener('click', function () {
+        pushRealtimeConfig(!rtEnabled, parseInt(rtIntervalSelect.value, 10));
+    });
+    rtIntervalSelect.addEventListener('change', function () {
+        pushRealtimeConfig(rtEnabled, parseInt(rtIntervalSelect.value, 10));
+    });
+
+    document.getElementById('rtSyncNowBtn').addEventListener('click', function () {
+        var btn = this;
+        btn.disabled = true;
+        fetch('/api/db/audit-now', { method: 'POST' })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.success) {
+                    showFeedback('success', '<strong>Real-Time Scan Complete:</strong> Batch #' + d.batchId +
+                        ' found <strong>' + d.totalDiscrepancies + '</strong> discrepancies across ' +
+                        d.totalRows + ' rows. <a href="/live" style="text-decoration:underline;font-weight:700;margin-left:6px">Open Live Audit →</a>');
+                } else {
+                    showFeedback('danger', 'Scan failed: ' + escapeHtml(d.error || 'Unknown error'));
+                }
+            })
+            .finally(function () { btn.disabled = false; });
+    });
+
+    function appendFeedItem(html) {
+        var feed = document.getElementById('rtLiveFeed');
+        var item = document.createElement('div');
+        item.className = 'rt-feed-item';
+        item.innerHTML = html;
+        feed.prepend(item);
+        while (feed.children.length > 15) {
+            feed.removeChild(feed.lastChild);
+        }
+    }
+
+    if (window.EventSource) {
+        var es = new EventSource('/api/realtime/stream');
+        es.addEventListener('status', function (ev) {
+            var d = JSON.parse(ev.data);
+            document.getElementById('rtStatusMessage').textContent = d.statusMessage || '';
+            document.getElementById('rtActiveEngineLabel').textContent = d.engineDisplay || 'Live DB';
+            document.getElementById('rtActiveTarget').textContent = d.target || '';
+        });
+        es.addEventListener('heartbeat', function (ev) {
+            var d = JSON.parse(ev.data);
+            document.getElementById('rtStatusMessage').textContent = d.statusMessage || '';
+            document.getElementById('rtCountdownBadge').textContent = d.realtimeEnabled ? ('Next scan: ' + d.nextScanInSeconds + 's') : 'Paused';
+        });
+        es.addEventListener('audit_update', function (ev) {
+            var d = JSON.parse(ev.data);
+            document.getElementById('rtStatusMessage').textContent = d.statusMessage || '';
+            appendFeedItem(
+                '<span><strong style="color:#86efac">Batch #' + d.latestBatchId + '</strong> (' +
+                escapeHtml(d.engineDisplay || '') + ') · ' + (d.totalRows || 0) + ' rows · <strong>' +
+                (d.totalDiscrepancies || 0) + '</strong> discrepancies</span>' +
+                '<a href="/live" class="gov-badge gov-badge--info">View</a>'
+            );
+        });
+        es.onerror = function () {
+            document.getElementById('sseStateBadge').textContent = 'Reconnecting…';
+            document.getElementById('sseStateBadge').className = 'gov-badge gov-badge--warning';
+        };
+    }
+
+    function escapeHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+})();
+</script>
+</body>
+</html>

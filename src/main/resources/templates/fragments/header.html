@@ -2,23 +2,67 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <header th:fragment="govHeader" role="banner">
-    <div class="gov-topbar" aria-hidden="true"></div>
+    <!-- ChitChat Ambient Background Glows & Grid -->
+    <div class="glow-orb-indigo" aria-hidden="true"></div>
+    <div class="glow-orb-blue" aria-hidden="true"></div>
+    <div class="bg-grid" style="position:fixed;inset:0;pointer-events:none;opacity:0.22;z-index:0;" aria-hidden="true"></div>
+
+    <!-- ChitChat Floating Glass Island Navbar -->
     <div class="gov-header">
         <div class="gov-header-inner">
-            <div class="gov-header-brand">
-                <button id="govSidebarToggle" class="gov-header-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="govSidebar">
+            <!-- Brand -->
+            <a th:href="@{/live}" class="gov-header-brand">
+                <div class="gov-header-brand-icon">
+                    <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                </div>
+                <div class="gov-header-brand-text">
+                    <span class="gov-header-brand-title chitchat-title-glow">TRAI Audit</span>
+                    <span class="gov-header-brand-sub d-none d-md-inline">Real-Time DB Compliance Monitor</span>
+                </div>
+            </a>
+
+            <!-- Center Nav Links -->
+            <nav class="gov-header-nav" aria-label="Header navigation">
+                <a th:href="@{/live}" class="gov-header-nav-link" data-nav-path="/live">
+                    <i class="fas fa-bolt" aria-hidden="true"></i> Live Audit
+                </a>
+                <a th:href="@{/db-connect}" class="gov-header-nav-link" data-nav-path="/db-connect">
+                    <i class="fas fa-database" aria-hidden="true"></i> Connect DB
+                </a>
+                <a th:href="@{/search}" class="gov-header-nav-link" data-nav-path="/search">
+                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i> Search
+                </a>
+                <a th:href="@{/category/COMPLETE_FAILURE}" class="gov-header-nav-link" data-nav-path="/category">
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Discrepancies
+                </a>
+                <a th:href="@{/analytics}" class="gov-header-nav-link" data-nav-path="/analytics">
+                    <i class="fas fa-chart-line" aria-hidden="true"></i> Analytics
+                </a>
+                <a th:href="@{/compare}" class="gov-header-nav-link" data-nav-path="/compare">
+                    <i class="fas fa-code-compare" aria-hidden="true"></i> Compare
+                </a>
+            </nav>
+
+            <!-- Actions & Controls -->
+            <div class="gov-header-actions">
+                <a th:href="@{/db-connect}" class="gov-header-live d-none d-lg-inline-flex" id="navbarLiveDbBadge" title="Configure Direct PostgreSQL / MongoDB Connection">
+                    <span class="gov-header-live-dot" id="navbarLiveDbDot" aria-hidden="true"></span>
+                    <span id="navbarLiveDbText">Live DB</span>
+                </a>
+
+                <!-- ChitChat Multi-Theme Switcher Button -->
+                <button id="chitchatThemeToggle" class="chitchat-theme-btn" type="button" aria-label="Toggle Theme" title="Switch Theme (Dark / Light / Cyberpunk)">
+                    <span id="chitchatThemeIcon" aria-hidden="true">🌙</span>
+                    <span id="chitchatThemeLabel" class="d-none d-sm-inline">Dark</span>
+                </button>
+
+                <span class="gov-header-user d-none d-sm-inline-flex">
+                    <i class="fas fa-user-shield" aria-hidden="true"></i> Audit Officer
+                </span>
+
+                <button id="govSidebarToggle" class="gov-header-toggle" aria-label="Toggle navigation drawer" aria-expanded="false" aria-controls="govSidebar">
                     <i class="fas fa-bars" aria-hidden="true"></i>
                 </button>
-                <div class="gov-header-mark" aria-hidden="true">GOI</div>
-                <div class="gov-header-titles">
-                    <div class="gov-header-dept">Telecom Regulatory Authority of India</div>
-                    <div class="gov-header-app">SMS Dissemination Audit System</div>
-                    <div class="gov-header-sub d-none d-md-block">CAP Sachet — TSP Compliance Monitor</div>
-                </div>
-            </div>
-            <div class="gov-header-actions">
-                <span class="gov-header-live d-none d-lg-inline-flex"><span class="gov-header-live-dot" aria-hidden="true"></span> Live DB: trai_audit</span>
-                <span class="gov-header-user"><i class="fas fa-user-shield" aria-hidden="true"></i> Audit Officer</span>
             </div>
         </div>
     </div>

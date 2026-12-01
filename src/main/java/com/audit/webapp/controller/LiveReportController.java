@@ -7,8 +7,10 @@ import com.audit.webapp.repository.DiscrepancyRecordRepository;
 import com.audit.webapp.repository.GeneratedReportRepository;
 import com.audit.webapp.repository.IngestionBatchRepository;
 import com.audit.webapp.service.AuditReportService;
+import com.audit.webapp.service.DirectDatabaseAuditService;
 import com.audit.webapp.service.EmailService;
 import com.audit.webapp.service.LiveDiscrepancyService;
+import com.audit.webapp.service.RealTimeAuditService;
 import com.audit.webapp.service.ReportExportService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +32,8 @@ import java.util.Map;
 public class LiveReportController {
 
     private final LiveDiscrepancyService liveService;
+    private final DirectDatabaseAuditService directDbService;
+    private final RealTimeAuditService realTimeService;
     private final AuditReportService auditService;
     private final EmailService emailService;
     private final ReportExportService exportService;
@@ -48,10 +52,12 @@ public class LiveReportController {
             model.addAttribute("reports", reportRepo.findByBatchIdOrderByGeneratedAtDesc(latest.getId()));
         }
         model.addAttribute("recentBatches", batchRepo.findTop10ByOrderByIngestionTimeDesc());
+        model.addAttribute("activeProfile", directDbService.getActiveProfile());
+        model.addAttribute("realtimeStatus", realTimeService.buildStatusSnapshot());
         return "live-dashboard";
     }
 
-    // ---- Click 1: Generate Report ----
+    // ---- Click 1: Generate Report (uses active connected DB: Built-in PG / External PG / MongoDB) ----
     @PostMapping("/live/generate")
     public String generateReport(
             @RequestParam(required = false) String dateFrom,
@@ -63,13 +69,14 @@ public class LiveReportController {
             LocalDateTime from = parseDate(dateFrom, true);
             LocalDateTime to = parseDate(dateTo, false);
             String who = (triggeredBy != null && !triggeredBy.isBlank()) ? triggeredBy : "web-ui";
-            IngestionBatch batch = liveService.runLiveChecks(from, to, blankToNull(tspFilter), who);
+            var activeProfile = directDbService.getActiveProfile();
+            IngestionBatch batch = directDbService.runDirectAudit(activeProfile, from, to, blankToNull(tspFilter), who);
             // Auto-audit: create a generated report tied to this batch
             LocalDateTime repFrom = from != null ? from : batch.getDateFrom() != null ? batch.getDateFrom() : batch.getIngestionTime().minusDays(7);
             LocalDateTime repTo = to != null ? to : batch.getDateTo() != null ? batch.getDateTo() : batch.getIngestionTime();
             GeneratedReport gr = auditService.generateAndAudit(batch.getId(), repFrom, repTo, blankToNull(tspFilter), who);
 
-            ra.addFlashAttribute("success", "Report generated: " + gr.getFileName() + " (" + gr.getDiscrepancyCount() + " discrepancies)");
+            ra.addFlashAttribute("success", "Report generated from " + activeProfile.engineDisplayName() + ": " + gr.getFileName() + " (" + gr.getDiscrepancyCount() + " discrepancies)");
             ra.addFlashAttribute("generatedReportId", gr.getId());
             ra.addFlashAttribute("batchId", batch.getId());
             return "redirect:/live/preview/" + gr.getId();

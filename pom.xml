@@ -52,6 +52,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- MongoDB Sync Driver for Direct MongoDB Audit Connection -->
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
+        </dependency>
+
         <!-- H2 Database (test/dev fallback only) -->
         <dependency>
             <groupId>com.h2database</groupId>
